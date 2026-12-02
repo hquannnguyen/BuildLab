@@ -31,7 +31,18 @@ export type MsiDiagramKey =
   | 'msi_sata'
   | 'msi_power'
   | 'msi_fan';
+export type HardwarePhotoKey =
+  | 'hdd'
+  | 'ide_port'
+  | 'cmos_battery'
+  | 'northbridge'
+  | 'southbridge'
+  | 'rear_io'
+  | 'keyboard_mouse'
+  | 'monitor'
+  | 'custom_loop';
 export type StageVisualKey = PhotoKey | 'pc_cad' | 'pc_exploded' | MsiDiagramKey;
+export type LessonVisualKey = StageVisualKey | HardwarePhotoKey;
 type PhotoCredit = { label: string; title: string; author: string; license: string; licenseUrl: string; url: string };
 const credits: Record<PhotoKey, PhotoCredit> = require('../../assets/photos/credits.json');
 
@@ -103,10 +114,64 @@ const msiDiagrams: Record<MsiDiagramKey, { source: ImageSourcePropType; label: s
   },
 };
 
+const hardwareVisuals: Record<HardwarePhotoKey, { source: ImageSourcePropType; label: string }> = {
+  hdd: {
+    source: require('../../assets/photos/hdd.jpg'),
+    label: 'Ổ cứng cơ 3.5" SATA (Hard Disk Drive)',
+  },
+  ide_port: {
+    source: require('../../assets/photos/ide_port.jpg'),
+    label: 'Cổng IDE (PATA 40-pin) hai hàng chân kim trên bo mạch chủ',
+  },
+  cmos_battery: {
+    source: require('../../assets/photos/cmos_battery.jpg'),
+    label: 'Pin CMOS CR2032 3V và khay pin trên bo mạch chủ',
+  },
+  northbridge: {
+    source: require('../../assets/photos/northbridge.jpg'),
+    label: 'Khối tản nhiệt Chip cầu bắc (Northbridge) cạnh socket CPU & khe RAM',
+  },
+  southbridge: {
+    source: require('../../assets/photos/southbridge.jpg'),
+    label: 'Khối tản nhiệt Chip cầu nam (Southbridge) cạnh cổng SATA & PCI',
+  },
+  rear_io: {
+    source: require('../../assets/photos/rear_io.jpg'),
+    label: 'Cụm cổng kết nối sau (Rear I/O): PS/2, USB, VGA, HDMI, LAN, Audio',
+  },
+  keyboard_mouse: {
+    source: require('../../assets/photos/keyboard_mouse.jpg'),
+    label: 'Thiết bị nhập: Bàn phím và Chuột máy tính',
+  },
+  monitor: {
+    source: require('../../assets/photos/monitor.jpg'),
+    label: 'Thiết bị xuất: Màn hình máy tính (Monitor)',
+  },
+  custom_loop: {
+    source: require('../../assets/photos/custom_loop.jpg'),
+    label: 'Hệ thống tản nhiệt nước Custom: Bình chứa bơm, Block CPU & ống cứng',
+  },
+};
+
 export function getStageVisual(key: StageVisualKey): { source: ImageSourcePropType; label: string } {
   if (key === 'pc_cad' || key === 'pc_exploded') return cadVisuals[key];
   if (key in msiDiagrams) return msiDiagrams[key as MsiDiagramKey];
   return { source: images[key as PhotoKey], label: credits[key as PhotoKey].label };
+}
+
+export type LessonVisual = {
+  source: ImageSourcePropType;
+  label: string;
+  author?: string;
+  license?: string;
+  url?: string;
+};
+
+export function getLessonVisual(key: LessonVisualKey): LessonVisual {
+  if (key in hardwareVisuals) return hardwareVisuals[key as HardwarePhotoKey];
+  if (key === 'pc_cad' || key === 'pc_exploded') return cadVisuals[key];
+  if (key in msiDiagrams) return msiDiagrams[key as MsiDiagramKey];
+  return getPhoto(key as PhotoKey);
 }
 
 function keyFor(part: AnyPart): PhotoKey | null {
