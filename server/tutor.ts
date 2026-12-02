@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { env } from 'node:process';
 import { catalogVersion, cleanSelection, isRuleId } from '../src/domain/catalog.ts';
+import { answerChatOffline } from '../src/domain/chatbot.ts';
 import {
   boardSuggestions,
   detailedExplanation,
@@ -10,10 +11,11 @@ import {
   suggestions,
   summarizeBuildAi,
 } from '../src/domain/learning.ts';
-import type { Conflict, TutorMode } from '../src/domain/learning.ts';
+import type { Build, Conflict, TutorMode } from '../src/domain/learning.ts';
 
 const explainRoute = '/v1/tutor/explanations';
 const reviewRoute = '/v1/tutor/review';
+const chatRoute = '/v1/tutor/chat';
 const endpoint = env.AI_ENDPOINT?.trim();
 const apiKey = env.AI_API_KEY?.trim();
 const model = env.AI_MODEL?.trim();
@@ -95,12 +97,15 @@ const conflictPrompt =
 const reviewPrompt =
   'Bạn là trợ giảng kỹ thuật lắp ráp PC. Phân tích cấu hình 5 linh kiện dựa trên dữ kiện kiểm tra tương thích và công suất nguồn. Trả lời tiếng Việt ngắn gọn, rõ từng ý bằng gạch đầu dòng. Không bịa thêm linh kiện ngoài danh sách.';
 
+const chatPrompt =
+  'Bạn là Trợ giảng kỹ thuật BuildLab cho sinh viên học lắp ráp PC. Chỉ trả lời dựa trên dữ kiện ứng dụng được cung cấp (tài liệu tham chiếu, cấu hình đang chọn nếu có và câu trả lời nền). Trả lời tiếng Việt chính xác, thân thiện, ngắn gọn (tối đa 6 dòng gạch đầu dòng). Không tự bịa mã linh kiện hoặc bước ngoài dữ liệu.';
+
 const server = createServer(async (request, response) => {
   if (!allowOrigin(request, response)) { send(response, 403, { error: 'Origin not allowed' }); return; }
   if (request.url === '/health' && request.method === 'GET') {
     send(response, 200, { ok: true, aiConfigured: Boolean(endpoint && apiKey && model) }); return;
   }
-  if (request.url !== explainRoute && request.url !== reviewRoute) {
+  if (request.url !== explainRoute && request.url !== reviewRoute && request.url !== chatRoute) {
     send(response, 404, { error: 'Route not found' }); return;
   }
   if (request.method === 'OPTIONS') { response.statusCode = 204; response.end(); return; }
@@ -108,9 +113,42 @@ const server = createServer(async (request, response) => {
   if (!rateLimit(request.socket.remoteAddress ?? 'unknown')) { send(response, 429, { error: 'Try again later' }); return; }
   try {
     const input = await body(request);
+    if (input.catalogVersion !== catalogVersion || (input.locale !== undefined && input.locale !== 'vi')) {
+      send(response, 400, { error: 'Invalid catalogVersion or locale' }); return;
+    }
+
+    if (request.url === chatRoute) {
+      const message = typeof input.message === 'string' ? input.message.trim() : '';
+      if (!message || message.length > 500) {
+        send(response, 400, { error: 'Invalid message' }); return;
+      }
+      const optionalSelection = input.selection !== undefined ? cleanSelection(input.selection) : null;
+      const activeBuild: Build | undefined = optionalSelection
+        ? { id: 'active', name: 'Cấu hình đang chọn', selection: optionalSelection, completed: [], updatedAt: Date.now() }
+        : undefined;
+      const offline = answerChatOffline(message, { activeBuild });
+      const aiText = await askModel(
+        {
+          question: message,
+          matchedTopic: offline.topic,
+          groundedAnswer: offline.text,
+          activeBuildSummary: optionalSelection ? summarizeBuildAi(optionalSelection) : null,
+        },
+        chatPrompt,
+      );
+      send(response, 200, {
+        text: aiText ?? offline.text,
+        source: aiText ? 'ai' : 'local',
+        topic: offline.topic,
+        suggestions: offline.suggestions,
+        actions: offline.actions,
+      });
+      return;
+    }
+
     const selection = cleanSelection(input.selection);
-    if (!selection || input.catalogVersion !== catalogVersion || (input.locale !== undefined && input.locale !== 'vi')) {
-      send(response, 400, { error: 'Invalid selection or catalogVersion' }); return;
+    if (!selection) {
+      send(response, 400, { error: 'Invalid selection' }); return;
     }
 
     if (request.url === reviewRoute) {
