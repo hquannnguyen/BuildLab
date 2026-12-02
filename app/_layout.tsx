@@ -1,0 +1,23 @@
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { ActivityIndicator, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ProgressProvider, useProgress } from '../src/data/progress';
+import { Button, Txt, useColors } from '../src/ui/kit';
+
+function Navigation() {
+  const { ready, loadError, retry, state } = useProgress();
+  const colors = useColors();
+  return <>
+    <StatusBar style={state.theme === 'dark' ? 'light' : 'dark'} />
+    {ready ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+      : <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 22 }}>
+        {loadError ? <><Txt kind="heading">Không mở được dữ liệu</Txt><Button label="Thử lại" onPress={retry} /></>
+          : <><ActivityIndicator color={colors.primary} /><Txt kind="muted">Đang mở BuildLab</Txt></>}
+      </View>}
+  </>;
+}
+
+export default function RootLayout() {
+  return <SafeAreaProvider><ProgressProvider><Navigation /></ProgressProvider></SafeAreaProvider>;
+}

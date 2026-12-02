@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "BuildLab",
+    "slug": "buildlab-pc",
+    "scheme": "buildlab",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "android": {
+      "package": "vn.buildlab.pc",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#F4F9F6"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "vn.buildlab.pc",
+      "supportsTablet": true
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/icon.png"
+    },
+    "plugins": ["expo-router", "expo-sqlite"]
+  }
+}

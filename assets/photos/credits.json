@@ -1,0 +1,154 @@
+{
+  "intel": {
+    "label": "CPU Intel Alder Lake ở bên phải",
+    "title": "Die 12. Generation der Intel Core-Mikroprozessoren！(极客湾Geekerwan) 35.png",
+    "author": "极客湾Geekerwan",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Die_12._Generation_der_Intel_Core-Mikroprozessoren%EF%BC%81(%E6%9E%81%E5%AE%A2%E6%B9%BEGeekerwan)_35.png"
+  },
+  "amd": {
+    "label": "AMD Ryzen 5 5600X trong socket",
+    "title": "Ryzen 5 5600X in socket.jpg",
+    "author": "Phiarc",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Ryzen_5_5600X_in_socket.jpg"
+  },
+  "board": {
+    "label": "Bo mạch microATX trên thực tế",
+    "title": "2023 Płyta główna ASRock A320M-DVS.jpg",
+    "author": "Jacek Halicki",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2023_P%C5%82yta_g%C5%82%C3%B3wna_ASRock_A320M-DVS.jpg"
+  },
+  "ddr4": {
+    "label": "Thanh RAM DDR4",
+    "title": "Klevv DDR4-2400 CL 15-15-15 8GB 1.2V.jpg",
+    "author": "Qurren",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Klevv_DDR4-2400_CL_15-15-15_8GB_1.2V.jpg"
+  },
+  "ddr5": {
+    "label": "Thanh RAM DDR5 Corsair Vengeance",
+    "title": "2023 Pamięci Corsair Vengeance RGB.jpg",
+    "author": "Jacek Halicki",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2023_Pami%C4%99ci_Corsair_Vengeance_RGB.jpg"
+  },
+  "nvme": {
+    "label": "SSD NVMe M.2",
+    "title": "Samsung NVMe M.2 970 EVO Plus 18540.jpg",
+    "author": "Michael Wolf ( Webseite )",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Samsung_NVMe_M.2_970_EVO_Plus_18540.jpg"
+  },
+  "sata": {
+    "label": "SSD SATA 2,5 inch",
+    "title": "Hanye 256GB 2.5in 7mm SATA III SSD Q60-256GST3.jpg",
+    "author": "Qurren",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Hanye_256GB_2.5in_7mm_SATA_III_SSD_Q60-256GST3.jpg"
+  },
+  "psu": {
+    "label": "Bộ nguồn modular ATX",
+    "title": "Full modular ATX power supply unit.jpg",
+    "author": "Project Kei",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Full_modular_ATX_power_supply_unit.jpg"
+  },
+  "socket": {
+    "label": "Socket LGA1700 trên bo mạch thật",
+    "title": "2023 Podstawka LGA 1700.jpg",
+    "author": "Jacek Halicki",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:2023_Podstawka_LGA_1700.jpg"
+  },
+  "cooler": {
+    "label": "Tản nhiệt Intel Laminar",
+    "title": "Die 12. Generation der Intel Core-Mikroprozessoren！(极客湾Geekerwan) 38.png",
+    "author": "极客湾Geekerwan",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Die_12._Generation_der_Intel_Core-Mikroprozessoren%EF%BC%81(%E6%9E%81%E5%AE%A2%E6%B9%BEGeekerwan)_38.png"
+  },
+  "gpu": {
+    "label": "Card đồ họa RTX 3 quạt thực tế",
+    "title": "Gigabyte GeForce RTX 3090 Eagle OC 24G, 24576 MiB GDDR6X Front 20201114 DSC5880.jpg",
+    "author": "PantheraLeo1359531",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Gigabyte_GeForce_RTX_3090_Eagle_OC_24G,_24576_MiB_GDDR6X_Front_20201114_DSC5880.jpg"
+  },
+  "pc_case": {
+    "label": "Khung vỏ máy tính ATX và khoang lắp linh kiện",
+    "title": "ATX computer case - left - 2018-05-18.jpg",
+    "author": "Bretwa",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:ATX_computer_case_-_left_-_2018-05-18.jpg"
+  },
+  "aio": {
+    "label": "Tản nhiệt nước AIO: Két nước Radiator, ống dẫn và block bơm",
+    "title": "H115i liquid cooler.jpg",
+    "author": "BrandonXLF",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:H115i_liquid_cooler.jpg"
+  },
+  "case_fan": {
+    "label": "Quạt vỏ máy 120mm",
+    "title": "Thermaltake TT-1225 and TT-8025T 20060720.jpg",
+    "author": "Artefacto",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "url": "https://commons.wikimedia.org/wiki/File:Thermaltake_TT-1225_and_TT-8025T_20060720.jpg"
+  },
+  "atx_cable": {
+    "label": "Đầu cắm nguồn chính 24-pin ATX (20+4)",
+    "title": "ATX Power Connector - Side.jpg",
+    "author": "Rhorton4549",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:ATX_Power_Connector_-_Side.jpg"
+  },
+  "sata_cable": {
+    "label": "Dây kết nối SATA và đầu cắm trong vỏ máy",
+    "title": "Dell Inspiron 3880 SATA hard drive cable.jpg",
+    "author": "Evan0512",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Dell_Inspiron_3880_SATA_hard_drive_cable.jpg"
+  },
+  "psu_wiring": {
+    "label": "Cắm dây nguồn 24-pin ATX, 8-pin CPU_PWR và ốc cố định bo mạch",
+    "title": "S76-tech-docs thelio-spark-b1-n2 psu-cables-motherboard.webp",
+    "author": "System76",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:S76-tech-docs_thelio-spark-b1-n2_psu-cables-motherboard.webp"
+  },
+  "case_glass": {
+    "label": "Thùng máy mặt kính cường lực lắp tản nhiệt nước AIO",
+    "title": "NZXT Kraken X52 cooler in H500i.jpg",
+    "author": "Saucy",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:NZXT_Kraken_X52_cooler_in_H500i.jpg"
+  },
+  "m2_nvme_pro": {
+    "label": "Ổ cứng SSD M.2 NVMe thực tế",
+    "title": "Samsung MZ-V9P4T0 (Samsung 990 PRO 4TB) 20250226 002.png",
+    "author": "PantheraLeo1359531",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Samsung_MZ-V9P4T0_(Samsung_990_PRO_4TB)_20250226_002.png"
+  }
+}
