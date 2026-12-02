@@ -40,10 +40,7 @@ export default function Home() {
         </View>
         <View><Txt kind="heading">BuildLab</Txt><Txt kind="small">Xưởng học lắp máy tính</Txt></View>
       </View>
-      <View style={styles.row}>
-        <IconButton icon="robot-outline" label="Hỏi Trợ giảng AI" onPress={() => router.push('/chat')} />
-        <IconButton icon="cog-outline" label="Cài đặt" onPress={() => router.push('/settings')} />
-      </View>
+      <IconButton icon="cog-outline" label="Cài đặt" onPress={() => router.push('/settings')} />
     </View>
 
     <View style={{ backgroundColor: c.hero, borderRadius: 23, padding: 21, minHeight: 236, justifyContent: 'space-between', overflow: 'hidden' }}>
@@ -89,8 +86,6 @@ export default function Home() {
 
     <View style={styles.stack}>
       <Heading title="Thực hành" />
-      <ActionRow icon="robot-outline" title="Hỏi đáp Trợ giảng AI (Chatbot)" detail="Hỏi tự do về linh kiện, lỗi C01–C03, thứ tự lắp & Bài 3/4 ngay cả khi offline."
-        onPress={() => router.push('/chat')} />
       <ActionRow icon="school-outline" title="Học lý thuyết, sơ đồ & Quizz" detail="Lý thuyết 7 linh kiện có ảnh thật, sơ đồ quy trình chuẩn và bài quizz 10 câu."
         onPress={() => router.push('/theory')} />
       <ActionRow icon="cube-outline" title="Mô hình Desktop PC 3D" detail="4 bài 3D: Cơ bản (16), Chi tiết (22), Bài 3 (17 chú thích) & Bài 4 (Tản nước)."
