@@ -88,8 +88,12 @@ export default function Home() {
       <Heading title="Thực hành" />
       <ActionRow icon="school-outline" title="Học lý thuyết, sơ đồ & Quizz" detail="Lý thuyết 7 linh kiện có ảnh thật, sơ đồ quy trình chuẩn và bài quizz 10 câu."
         onPress={() => router.push('/theory')} />
-      <ActionRow icon="cube-outline" title="Mô hình Desktop PC 3D" detail="2 mẫu PC (16 & 22 cụm): tản nước AIO, đầy đủ dây nguồn và bung nổ 3D."
+      <ActionRow icon="cube-outline" title="Mô hình Desktop PC 3D" detail="4 bài 3D: Cơ bản (16), Chi tiết (22), Bài 3 (17 chú thích) & Bài 4 (Tản nước)."
         onPress={() => router.push('/pc3d')} />
+      <ActionRow icon="monitor-screenshot" title="Bài 3: Thực hành PC Đầy đủ (17 chú thích)" detail="Mô hình 3D computer_parts.glb kèm 17 chú thích song ngữ Anh–Việt & lắp từng bước."
+        onPress={() => router.push({ pathname: '/pc3d', params: { profile: 'lesson3' } })} />
+      <ActionRow icon="water-pump" title="Bài 4: PC Gaming Tản nước Custom (GLB)" detail="Mô hình dream_computer_setup.glb với RTX 2080 Ti, 4x RAM, tản nước ống cứng & 6 quạt."
+        onPress={() => router.push({ pathname: '/pc3d', params: { profile: 'lesson4' } })} />
       <ActionRow icon="wrench-outline" title="Kiểm tra rồi lắp ráp 3D" detail="Sửa cấu hình mẫu, sau đó đặt từng linh kiện vào vị trí."
         onPress={() => router.push({ pathname: '/build/[id]', params: { id: 'new', example: 'memory' } })} />
       <ActionRow icon="cube-scan" title="Khám phá bo mạch 3D" detail="Xoay bo mạch và tìm đúng socket hoặc khe." onPress={() => router.push('/board')} />

@@ -1,13 +1,17 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, Linking, Pressable, View } from 'react-native';
 import { desktopPcParts, partById, proDesktopPcParts, proGroupLabels, proPartById } from '../src/domain/desktopPcModel';
 import type { PcBuildProfile, PcPartId, ProPcPartId } from '../src/domain/desktopPcModel';
 import { DesktopPc3DScene, cameraPresets } from '../src/ui/DesktopPc3DScene';
 import type { CameraPose } from '../src/ui/DesktopPc3DScene';
+import { Lesson3Workspace } from '../src/ui/Lesson3Workspace';
+import { Lesson4Workspace } from '../src/ui/Lesson4Workspace';
 import { Button, Card, Chip, Glyph, Heading, Screen, Txt, styles, useColors } from '../src/ui/kit';
 import { bomPartPhoto } from '../src/ui/partMedia';
 
 type ViewMode = 'workbench' | 'guided' | 'exploded';
+type Pc3dModelChoice = PcBuildProfile | 'lesson3' | 'lesson4';
 
 const explodeStops = [
   { label: '0% Đóng kín', value: 0 },
@@ -17,8 +21,21 @@ const explodeStops = [
 ];
 
 export default function DesktopPc3DRoute() {
+  const params = useLocalSearchParams<{ profile?: string }>();
   const c = useColors();
-  const [profile, setProfile] = useState<PcBuildProfile>('pro');
+  const [modelChoice, setModelChoice] = useState<Pc3dModelChoice>(() => {
+    const queryProfile =
+      params.profile ??
+      (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('profile') ?? undefined : undefined);
+    return queryProfile === 'lesson4'
+      ? 'lesson4'
+      : queryProfile === 'lesson3'
+        ? 'lesson3'
+        : queryProfile === 'standard'
+          ? 'standard'
+          : 'pro';
+  });
+  const profile: PcBuildProfile = modelChoice === 'standard' ? 'standard' : 'pro';
   const [mode, setMode] = useState<ViewMode>('workbench');
   const [pose, setPose] = useState<CameraPose>(cameraPresets.iso.pose);
   const [showGlass, setShowGlass] = useState(true);
@@ -76,14 +93,25 @@ export default function DesktopPc3DRoute() {
         ? allIds
         : bomParts.slice(0, Math.max(installedCount, stepIndex + 1)).map((p) => p.id);
 
-  function switchProfile(next: PcBuildProfile) {
-    if (next === profile) return;
+  useEffect(() => {
+    if (
+      params.profile === 'lesson4' ||
+      params.profile === 'lesson3' ||
+      params.profile === 'standard' ||
+      params.profile === 'pro'
+    ) {
+      setModelChoice(params.profile);
+    }
+  }, [params.profile]);
+
+  function switchModel(next: Pc3dModelChoice) {
+    if (next === modelChoice) return;
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
     setAnimating(false);
-    setProfile(next);
+    setModelChoice(next);
     setStepIndex(0);
     setInstalledCount(0);
     setAnimFraction(0);
@@ -149,25 +177,44 @@ export default function DesktopPc3DRoute() {
       back
       fallback="/"
       title="Mô hình Desktop PC 3D"
-      detail="Chọn giữa PC Học tập (16 cụm) và PC Chi tiết cao Tản nước & Đầy đủ dây (22 cụm)."
+      detail="Thực hành 4 bản 3D: Cơ bản (16 cụm), Chi tiết (22 cụm), Bài 3 (17 chú thích GLB) & Bài 4 (Custom Water Cooling)."
     >
       <Card>
-        <Txt kind="small">Chọn mẫu máy 3D</Txt>
+        <Txt kind="small">Chọn bài thực hành mô hình 3D</Txt>
         <View style={styles.wrap}>
           <Button
-            label="PC Chi tiết cao + Dây (22 cụm)"
-            icon="water"
-            secondary={profile !== 'pro'}
-            onPress={() => switchProfile('pro')}
+            label="Bài 4 · PC Tản nước Custom (12 cụm GLB)"
+            icon="water-pump"
+            secondary={modelChoice !== 'lesson4'}
+            onPress={() => switchModel('lesson4')}
           />
           <Button
-            label="PC Học tập cơ bản (16 cụm)"
+            label="Bài 3 · PC Đầy đủ & 17 chú thích (GLB)"
+            icon="monitor-screenshot"
+            secondary={modelChoice !== 'lesson3'}
+            onPress={() => switchModel('lesson3')}
+          />
+          <Button
+            label="Bài 2 · PC Chi tiết cao + Dây (22 cụm)"
+            icon="water"
+            secondary={modelChoice !== 'pro'}
+            onPress={() => switchModel('pro')}
+          />
+          <Button
+            label="Bài 1 · PC Học tập cơ bản (16 cụm)"
             icon="cube-outline"
-            secondary={profile !== 'standard'}
-            onPress={() => switchProfile('standard')}
+            secondary={modelChoice !== 'standard'}
+            onPress={() => switchModel('standard')}
           />
         </View>
       </Card>
+
+      {modelChoice === 'lesson4' ? (
+        <Lesson4Workspace />
+      ) : modelChoice === 'lesson3' ? (
+        <Lesson3Workspace />
+      ) : (
+        <>
 
       <View style={styles.wrap}>
         <Button
@@ -461,6 +508,8 @@ export default function DesktopPc3DRoute() {
           })}
         </View>
       </View>
+        </>
+      )}
     </Screen>
   );
 }
