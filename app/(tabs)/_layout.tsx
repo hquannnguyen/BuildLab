@@ -1,14 +1,100 @@
 import { Tabs } from 'expo-router';
+import { View } from 'react-native';
 import { Glyph, useColors } from '../../src/ui/kit';
+import type { IconName } from '../../src/ui/kit';
+
+function TabIcon({
+  name,
+  color,
+  focused,
+  pillColor,
+}: {
+  name: IconName;
+  color: string;
+  focused: boolean;
+  pillColor: string;
+}) {
+  return (
+    <View
+      style={{
+        width: 56,
+        height: 30,
+        borderRadius: 15,
+        backgroundColor: focused ? pillColor : 'transparent',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Glyph name={name} color={color} size={22} />
+    </View>
+  );
+}
 
 export default function TabsLayout() {
   const c = useColors();
-  return <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: c.primary,
-    tabBarInactiveTintColor: c.muted, tabBarStyle: { backgroundColor: c.surface, borderColor: c.line },
-    tabBarLabelStyle: { fontSize: 12, fontWeight: '700' }, sceneStyle: { backgroundColor: c.bg } }}>
-    <Tabs.Screen name="index" options={{ title: 'Trang chính', tabBarIcon: ({ color }) => <Glyph name="view-dashboard-outline" color={color} /> }} />
-    <Tabs.Screen name="catalog" options={{ title: 'Linh kiện', tabBarIcon: ({ color }) => <Glyph name="cpu-64-bit" color={color} /> }} />
-    <Tabs.Screen name="builds" options={{ title: 'Cấu hình', tabBarIcon: ({ color }) => <Glyph name="layers-outline" color={color} /> }} />
-    <Tabs.Screen name="practice" options={{ title: 'Luyện tập', tabBarIcon: ({ color }) => <Glyph name="clipboard-check-outline" color={color} /> }} />
-  </Tabs>;
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: c.primary,
+        tabBarInactiveTintColor: c.muted,
+        tabBarStyle: {
+          backgroundColor: c.surface,
+          borderTopColor: c.line,
+          borderTopWidth: 1,
+          height: 70,
+          paddingTop: 6,
+          paddingBottom: 10,
+        },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+        sceneStyle: { backgroundColor: c.bg },
+      }}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Trang chủ',
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="home-variant-outline" color={color} focused={focused} pillColor={c.primarySoft} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="catalog"
+        options={{
+          title: 'Linh kiện',
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="cpu-64-bit" color={color} focused={focused} pillColor={c.primarySoft} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="builds"
+        options={{
+          title: 'Cấu hình',
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="layers-outline" color={color} focused={focused} pillColor={c.primarySoft} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="learn"
+        options={{
+          title: 'Học tập',
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="book-open-variant-outline" color={color} focused={focused} pillColor={c.primarySoft} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="practice"
+        options={{
+          title: 'Luyện tập',
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="target" color={color} focused={focused} pillColor={c.primarySoft} />
+          ),
+        }}
+      />
+    </Tabs>
+  );
 }

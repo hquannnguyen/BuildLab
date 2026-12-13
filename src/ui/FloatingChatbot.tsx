@@ -29,7 +29,7 @@ export type ChatMessage = {
   actions?: ChatAction[];
 };
 
-const TAB_ROUTES = new Set(['/', '/catalog', '/builds', '/practice']);
+const TAB_ROUTES = new Set(['/', '/catalog', '/builds', '/learn', '/practice']);
 
 function navigateAction(router: ReturnType<typeof useRouter>, action: ChatAction) {
   if (action.params) {
@@ -456,6 +456,9 @@ export function ChatbotPanel({
             <Glyph name="send" color={c.primaryText} size={18} />
           </Pressable>
         </View>
+        <Txt kind="caption" color={c.muted} style={{ textAlign: 'center', fontSize: 11 }}>
+          Kết luận từ quy tắc cục bộ · Hoạt động cả khi offline
+        </Txt>
       </View>
     </View>
   );
