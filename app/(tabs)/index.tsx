@@ -1,107 +1,359 @@
 import { useRouter } from 'expo-router';
 import { Image, Pressable, View, useWindowDimensions } from 'react-native';
 import { useProgress } from '../../src/data/progress';
-import { allCatalogParts, catalogCategories, catalogCategoryInfo } from '../../src/domain/catalog';
-import { accuracy, canAssemble, resumeStep, steps } from '../../src/domain/learning';
-import { ActionRow, Button, Card, Glyph, Heading, IconButton, Screen, Txt, styles, useColors } from '../../src/ui/kit';
+import { allCatalogParts } from '../../src/domain/catalog';
+import { accuracy, canAssemble, resumeStep, scenarios, steps } from '../../src/domain/learning';
+import { theoryModules } from '../../src/domain/theory';
+import {
+  ActionRow,
+  Button,
+  Card,
+  Chip,
+  Glyph,
+  Heading,
+  IconButton,
+  ProgressBar,
+  Screen,
+  Txt,
+  styles,
+  useColors,
+} from '../../src/ui/kit';
+import type { IconName } from '../../src/ui/kit';
 
 export default function Home() {
   const router = useRouter();
   const { state } = useProgress();
   const c = useColors();
   const { width } = useWindowDimensions();
+
   const active = state.builds.find((build) => build.id === state.activeId);
   const score = accuracy(state.attempts);
   const step = active ? resumeStep(active.completed) : undefined;
-  const newBuild = () => router.push({ pathname: '/build/[id]', params: { id: 'new' } });
-  return <Screen>
-    <View style={styles.spread}>
-      <View style={styles.row}>
-        <View
-          style={{
-            width: 52,
-            height: 52,
-            borderRadius: 14,
-            backgroundColor: '#FFFFFF',
-            borderWidth: 1,
-            borderColor: c.line,
-            padding: 3,
-            alignItems: 'center',
-            justifyContent: 'center',
-            overflow: 'hidden',
-          }}
-        >
-          <Image
-            source={require('../../assets/logo-buildlab.png')}
-            accessibilityLabel="Logo BuildLab"
-            resizeMode="contain"
-            style={{ width: '100%', height: '100%' }}
-          />
+  const activeReady = active ? canAssemble(active.selection) : false;
+  const completedCount = active?.completed.length ?? 0;
+  const pct = active ? Math.round((completedCount / steps.length) * 100) : 0;
+
+  const quickItems: readonly {
+    title: string;
+    detail: string;
+    icon: IconName;
+    tintBg: string;
+    tintColor: string;
+    onPress: () => void;
+  }[] = [
+    {
+      title: 'Tạo cấu hình',
+      detail: 'Chọn 5 linh kiện',
+      icon: 'plus',
+      tintBg: c.primarySoft,
+      tintColor: c.primary,
+      onPress: () => router.push({ pathname: '/build/[id]', params: { id: 'new' } }),
+    },
+    {
+      title: 'Tra linh kiện',
+      detail: `${allCatalogParts.length} linh kiện mẫu`,
+      icon: 'cpu-64-bit',
+      tintBg: c.primarySoft,
+      tintColor: c.primary,
+      onPress: () => router.push('/catalog'),
+    },
+    {
+      title: 'Luyện tìm lỗi',
+      detail: `${scenarios.length} tình huống lỗi`,
+      icon: 'target',
+      tintBg: c.accentSoft,
+      tintColor: c.accent,
+      onPress: () => router.push('/practice'),
+    },
+    {
+      title: 'Lắp ráp 3D',
+      detail: '4 bài · 22 bộ phận',
+      icon: 'cube-outline',
+      tintBg: c.primarySoft,
+      tintColor: c.primary,
+      onPress: () => router.push('/learn'),
+    },
+  ];
+
+  const statItems: readonly {
+    value: string;
+    label: string;
+    icon: IconName;
+    color: string;
+    onPress: () => void;
+  }[] = [
+    {
+      value: `${theoryModules.length} bài`,
+      label: 'Lý thuyết',
+      icon: 'book-open-variant-outline',
+      color: c.primary,
+      onPress: () => router.push('/theory'),
+    },
+    {
+      value: score.percentage === null ? '0%' : `${score.percentage}%`,
+      label: 'Đúng lần đầu',
+      icon: 'trophy-outline',
+      color: c.accent,
+      onPress: () => router.push('/practice'),
+    },
+    {
+      value: String(state.builds.length),
+      label: 'Cấu hình đã lưu',
+      icon: 'layers-outline',
+      color: c.info,
+      onPress: () => router.push('/builds'),
+    },
+  ];
+
+  return (
+    <Screen>
+      {/* Top Bar */}
+      <View style={styles.spread}>
+        <View style={styles.row}>
+          <View
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: c.line,
+              padding: 3,
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+            }}
+          >
+            <Image
+              source={require('../../assets/logo-buildlab.png')}
+              accessibilityLabel="Logo BuildLab"
+              resizeMode="contain"
+              style={{ width: '100%', height: '100%' }}
+            />
+          </View>
+          <View>
+            <Txt kind="small" color={c.muted}>
+              Chào mừng trở lại
+            </Txt>
+            <Txt kind="title" style={{ fontSize: 21, lineHeight: 26 }}>
+              BuildLab
+            </Txt>
+          </View>
         </View>
-        <View><Txt kind="heading">BuildLab</Txt><Txt kind="small">Xưởng học lắp máy tính</Txt></View>
+        <IconButton icon="cog-outline" label="Cài đặt" onPress={() => router.push('/settings')} />
       </View>
-      <IconButton icon="cog-outline" label="Cài đặt" onPress={() => router.push('/settings')} />
-    </View>
 
-    <View style={{ backgroundColor: c.hero, borderRadius: 23, padding: 21, minHeight: 236, justifyContent: 'space-between', overflow: 'hidden' }}>
-      <Image source={require('../../assets/hero-board.png')} resizeMode="contain"
-        style={{ position: 'absolute', width: width < 400 ? '59%' : '57%', height: '100%', right: -11, top: 15, opacity: .96 }} />
-      <View style={{ width: width < 380 ? '70%' : '62%', gap: 8 }}>
-        <Txt kind="title" color="#F0FCF2" style={{ fontSize: 30, lineHeight: 34 }}>Tự lắp chiếc PC đầu tiên</Txt>
-        <Txt kind="small" color={c.heroText} style={{ maxWidth: 185 }}>Chọn linh kiện, tìm lỗi tương thích và thực hành lắp ráp.</Txt>
+      {/* Hero Continue Card */}
+      <View
+        style={{
+          backgroundColor: c.hero,
+          borderRadius: 22,
+          padding: 20,
+          gap: 14,
+          overflow: 'hidden',
+          position: 'relative',
+        }}
+      >
+        <Image
+          source={require('../../assets/hero-board.png')}
+          resizeMode="contain"
+          style={{
+            position: 'absolute',
+            width: width < 400 ? '48%' : '42%',
+            height: 150,
+            right: -12,
+            top: -4,
+            opacity: 0.9,
+          }}
+        />
+
+        {active ? (
+          <>
+            <View style={{ gap: 8, paddingRight: width < 400 ? 110 : 140 }}>
+              <Txt kind="caption" color={c.heroText} style={{ textTransform: 'uppercase', letterSpacing: 0.7 }}>
+                ĐANG LÀM DỞ
+              </Txt>
+              <Txt kind="title" color={c.onHero} style={{ fontSize: 22, lineHeight: 28 }}>
+                {active.name}
+              </Txt>
+              <View style={styles.wrap}>
+                <Chip tone="primary" icon="creation">
+                  {`Bước ${Math.min(completedCount + 1, steps.length)}/${steps.length}`}
+                </Chip>
+                <Chip tone={activeReady ? 'success' : 'warn'}>
+                  {activeReady ? 'Sẵn sàng lắp' : 'Cần kiểm tra'}
+                </Chip>
+              </View>
+            </View>
+
+            <View style={{ gap: 6 }}>
+              <View style={styles.spread}>
+                <Txt kind="small" color={c.heroText} style={{ flexShrink: 1 }}>
+                  {activeReady
+                    ? step
+                      ? `Tiếp theo: ${step.id} · ${step.title}`
+                      : 'Đã hoàn thành hướng dẫn 7 bước'
+                    : 'Hoàn thiện cấu hình để mở bàn lắp ráp'}
+                </Txt>
+                <Txt kind="mono" color={c.onHero}>
+                  {`${pct}%`}
+                </Txt>
+              </View>
+              <ProgressBar value={pct} max={100} color="#5EEAD4" trackColor="rgba(255,255,255,0.16)" />
+            </View>
+
+            <Button
+              variant="accent"
+              fullWidth
+              icon="arrow-right"
+              label={activeReady ? 'Tiếp tục lắp ráp' : 'Mở cấu hình'}
+              onPress={() =>
+                activeReady
+                  ? router.push({ pathname: '/assembly/[id]', params: { id: active.id, step: step?.id ?? '' } })
+                  : router.push({ pathname: '/build/[id]', params: { id: active.id } })
+              }
+            />
+          </>
+        ) : (
+          <>
+            <View style={{ gap: 8, paddingRight: width < 400 ? 100 : 140 }}>
+              <Txt kind="caption" color={c.heroText} style={{ textTransform: 'uppercase', letterSpacing: 0.7 }}>
+                BẮT ĐẦU HỌC
+              </Txt>
+              <Txt kind="display" color={c.onHero} style={{ fontSize: 26, lineHeight: 32 }}>
+                Tự lắp chiếc PC đầu tiên
+              </Txt>
+              <Txt kind="small" color={c.heroText}>
+                Chọn 5 linh kiện, kiểm tra tương thích và thực hành lắp ráp 3D.
+              </Txt>
+            </View>
+
+            <Button
+              variant="accent"
+              fullWidth
+              icon="plus"
+              label="Tạo cấu hình"
+              onPress={() => router.push({ pathname: '/build/[id]', params: { id: 'new' } })}
+            />
+          </>
+        )}
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Tạo cấu hình" onPress={newBuild} style={({ pressed }) => [{
-        marginTop: 17, backgroundColor: c.accent, paddingHorizontal: 14, minHeight: 47, borderRadius: 11,
-        alignSelf: 'flex-start', opacity: pressed ? .75 : 1,
-      }, styles.row]}>
-        <Glyph name="plus" color="#163B2B" size={21} /><Txt kind="button" color="#163B2B">Tạo cấu hình</Txt>
-      </Pressable>
-    </View>
 
-    {active && <Card style={styles.group}>
-      <View style={styles.spread}><Txt kind="heading">Tiếp tục cấu hình</Txt><Glyph name="progress-wrench" color={c.primary} /></View>
-      <View><Txt kind="button">{active.name}</Txt><Txt kind="small">
-        {canAssemble(active.selection) ? (step ? `${active.completed.length}/${steps.length} bước · ${step.title}` : 'Đã hoàn thành hướng dẫn') : 'Cần hoàn thiện cấu hình'}
-      </Txt></View>
-      <Button label={canAssemble(active.selection) ? 'Tiếp tục lắp ráp' : 'Mở cấu hình'} icon="arrow-right" onPress={() =>
-        canAssemble(active.selection) ? router.push({ pathname: '/assembly/[id]', params: { id: active.id, step: step?.id ?? '' } })
-          : router.push({ pathname: '/build/[id]', params: { id: active.id } })} />
-    </Card>}
-
-    <View style={styles.stack}>
-      <Heading title="Linh kiện" action={<Pressable onPress={() => router.push('/catalog')} accessibilityRole="link">
-        <Txt kind="small" color={c.primary} style={{ fontWeight: '800', paddingVertical: 10 }}>Xem danh mục</Txt>
-      </Pressable>} />
-      <View style={[styles.wrap, { gap: 7 }]}>
-        {catalogCategories.map((key) => <Pressable key={key} accessibilityRole="button" accessibilityLabel={catalogCategoryInfo[key].label}
-          onPress={() => router.push({ pathname: '/catalog', params: { category: key } })}
-          style={({ pressed }) => [{ flexBasis: '28%', flexGrow: 1, alignItems: 'center',
-            backgroundColor: c.surface, borderColor: c.line, borderWidth: 1, borderRadius: 12,
-            paddingVertical: 11, paddingHorizontal: 2, gap: 5, opacity: pressed ? .68 : 1 }]}>
-          <Glyph name={catalogCategoryInfo[key].icon} color={c.primary} size={22} />
-          <Txt kind="small" style={{ fontSize: 11, fontWeight: '700' }}>{catalogCategoryInfo[key].short}</Txt>
-        </Pressable>)}
+      {/* Quick Actions 2x2 Grid */}
+      <View style={styles.stack}>
+        <Heading title="Bắt đầu nhanh" />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {quickItems.map((item) => (
+            <Pressable
+              key={item.title}
+              accessibilityRole="button"
+              accessibilityLabel={item.title}
+              onPress={item.onPress}
+              style={({ pressed }) => ({
+                flexBasis: '47%',
+                flexGrow: 1,
+                backgroundColor: c.surface,
+                borderColor: c.line,
+                borderWidth: 1,
+                borderRadius: 16,
+                padding: 14,
+                gap: 10,
+                opacity: pressed ? 0.78 : 1,
+              })}
+            >
+              <View
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 12,
+                  backgroundColor: item.tintBg,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Glyph name={item.icon} color={item.tintColor} size={22} />
+              </View>
+              <View style={{ gap: 2 }}>
+                <Txt kind="button" style={{ fontSize: 15, lineHeight: 21 }}>
+                  {item.title}
+                </Txt>
+                <Txt kind="small" color={c.muted}>
+                  {item.detail}
+                </Txt>
+              </View>
+            </Pressable>
+          ))}
+        </View>
       </View>
-    </View>
 
-    <View style={styles.stack}>
-      <Heading title="Thực hành" />
-      <ActionRow icon="school-outline" title="Học lý thuyết, sơ đồ & Quizz" detail="Lý thuyết 7 linh kiện có ảnh thật, sơ đồ quy trình chuẩn và bài quizz 10 câu."
-        onPress={() => router.push('/theory')} />
-      <ActionRow icon="cube-outline" title="Mô hình Desktop PC 3D" detail="4 bài 3D: Cơ bản (16), Chi tiết (22), Bài 3 (17 chú thích) & Bài 4 (Tản nước)."
-        onPress={() => router.push('/pc3d')} />
-      <ActionRow icon="monitor-screenshot" title="Bài 3: Thực hành PC Đầy đủ (17 chú thích)" detail="Mô hình 3D computer_parts.glb kèm 17 chú thích song ngữ Anh–Việt & lắp từng bước."
-        onPress={() => router.push({ pathname: '/pc3d', params: { profile: 'lesson3' } })} />
-      <ActionRow icon="water-pump" title="Bài 4: PC Gaming Tản nước Custom (GLB)" detail="Mô hình dream_computer_setup.glb với RTX 2080 Ti, 4x RAM, tản nước ống cứng & 6 quạt."
-        onPress={() => router.push({ pathname: '/pc3d', params: { profile: 'lesson4' } })} />
-      <ActionRow icon="wrench-outline" title="Kiểm tra rồi lắp ráp 3D" detail="Sửa cấu hình mẫu, sau đó đặt từng linh kiện vào vị trí."
-        onPress={() => router.push({ pathname: '/build/[id]', params: { id: 'new', example: 'memory' } })} />
-      <ActionRow icon="cube-scan" title="Khám phá bo mạch 3D" detail="Xoay bo mạch và tìm đúng socket hoặc khe." onPress={() => router.push('/board')} />
-      <ActionRow icon="clipboard-check-outline" title="Luyện tập tìm lỗi" detail={score.total ? `Đúng lần đầu ${score.correct}/${score.total} bài` : 'Ba bài tập về CPU, RAM và lưu trữ.'}
-        onPress={() => router.push('/practice')} />
-      <ActionRow icon="book-open-page-variant-outline" title="Tài liệu lắp ráp" detail="Hướng dẫn Intel, MSI và Corsair theo từng linh kiện."
-        onPress={() => router.push('/guides')} />
-    </View>
-    <Txt kind="small">{allCatalogParts.length} linh kiện mẫu phục vụ học tập</Txt>
-  </Screen>;
+      {/* Progress Row */}
+      <View style={styles.stack}>
+        <Heading title="Tiến độ của bạn" />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {statItems.map((stat) => (
+            <Pressable
+              key={stat.label}
+              accessibilityRole="button"
+              accessibilityLabel={stat.label}
+              onPress={stat.onPress}
+              style={({ pressed }) => ({
+                flex: 1,
+                backgroundColor: c.surface,
+                borderColor: c.line,
+                borderWidth: 1,
+                borderRadius: 16,
+                padding: 12,
+                gap: 6,
+                opacity: pressed ? 0.78 : 1,
+              })}
+            >
+              <Glyph name={stat.icon} color={stat.color} size={20} />
+              <Txt kind="title" style={{ fontSize: 22, lineHeight: 28 }}>
+                {stat.value}
+              </Txt>
+              <Txt kind="caption" color={c.muted}>
+                {stat.label}
+              </Txt>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      {/* Learning Roadmap */}
+      <View style={styles.stack}>
+        <Heading
+          title="Học & thực hành"
+          action={
+            <Pressable onPress={() => router.push('/learn')} accessibilityRole="link">
+              <Txt kind="small" color={c.primary} style={{ fontWeight: '700', paddingVertical: 6 }}>
+                Xem tất cả ›
+              </Txt>
+            </Pressable>
+          }
+        />
+        <ActionRow
+          icon="book-open-variant-outline"
+          title="Lý thuyết, sơ đồ & Quizz"
+          detail="7 bài học · sơ đồ 4 giai đoạn · Quizz 10 câu"
+          trailing={<Chip tone="primary">{`${theoryModules.length} bài · 10 quizz`}</Chip>}
+          onPress={() => router.push('/theory')}
+        />
+        <ActionRow
+          accent
+          icon="play-circle-outline"
+          title="Mô hình Desktop PC 3D"
+          detail="4 bài · 3 chế độ · 22 bộ phận & GLB"
+          trailing={<Chip tone="info">4 bài 3D</Chip>}
+          onPress={() => router.push('/pc3d')}
+        />
+        <ActionRow
+          icon="cube-scan"
+          title="Khám phá bo mạch 3D"
+          detail="Tìm socket CPU · Tìm khe RAM"
+          trailing={<Chip tone="neutral">Tương tác 3D</Chip>}
+          onPress={() => router.push('/board')}
+        />
+      </View>
+    </Screen>
+  );
 }

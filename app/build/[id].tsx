@@ -4,13 +4,14 @@ import { Pressable, TextInput, View } from 'react-native';
 import { useProgress } from '../../src/data/progress';
 import {
   buildPresets,
+  catalogSpecs,
   categories,
   categoryInfo,
   faultyMemory,
   getPart,
   selectionKey,
 } from '../../src/domain/catalog';
-import type { Category, Part, Selection } from '../../src/domain/catalog';
+import type { Category, Part, RuleId, Selection } from '../../src/domain/catalog';
 import {
   canAssemble,
   categoryParts,
@@ -21,10 +22,9 @@ import {
   ruleLabels,
   updateBuild,
 } from '../../src/domain/learning';
-import type { Build } from '../../src/domain/learning';
+import type { Build, Check } from '../../src/domain/learning';
 import { Part3DViewer } from '../../src/ui/Part3DViewer';
 import {
-  ActionRow,
   Button,
   Card,
   Chip,
@@ -41,6 +41,29 @@ import {
 } from '../../src/ui/kit';
 import { Sheet } from '../../src/ui/Sheet';
 import { BuildAiAdvisor, ConflictCard } from '../../src/ui/Tutor';
+
+function ruleComparisonText(check: Check, selection: Selection): string {
+  const board = getPart(selection.board);
+  const cpu = getPart(selection.cpu);
+  const memory = getPart(selection.memory);
+  const storage = getPart(selection.storage);
+
+  if (check.status === 'conflict') {
+    const accepted = check.accepted.join('/');
+    return `${check.observed} ≠ ${accepted}`;
+  }
+  if (check.status === 'pending') return 'Chưa đủ';
+  if (check.ruleId === 'C01' && cpu?.category === 'cpu' && board?.category === 'board') {
+    return `${cpu.socket} = ${board.socket}`;
+  }
+  if (check.ruleId === 'C02' && memory?.category === 'memory' && board?.category === 'board') {
+    return `${memory.memoryType} ∈ ${board.memory.join('/')}`;
+  }
+  if (check.ruleId === 'C03' && storage?.category === 'storage' && board?.category === 'board') {
+    return `${storage.storageInterface} ∈ ${board.interfaces.join('/')}`;
+  }
+  return 'Đạt';
+}
 
 export default function BuildRoute() {
   const params = useLocalSearchParams<{ id: string; example?: string }>();
@@ -82,11 +105,20 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
   const { saveBuild } = useProgress();
   const router = useRouter();
   const c = useColors();
+
   const results = evaluate(selection);
   const powerAdvisory = evaluatePowerAdvisory(selection);
   const ready = canAssemble(selection);
   const picked = categories.filter((key) => selection[key]).length;
   const changed = build && selectionKey(build.selection) !== selectionKey(selection);
+  const conflictCount = results.filter((r) => r.status === 'conflict').length;
+  const passCount = results.filter((r) => r.status === 'pass').length + (powerAdvisory?.status === 'ok' ? 1 : 0);
+  const totalCheckCount = powerAdvisory ? 4 : 3;
+
+  const conflictCategories = new Set<Category>();
+  for (const r of results) {
+    if (r.status === 'conflict') conflictCategories.add(r.part.category);
+  }
 
   function choose(category: Category, id: string) {
     setSelection((current) => ({ ...current, [category]: id }));
@@ -159,18 +191,29 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
   }
 
   const { saved: savedParam } = useLocalSearchParams<{ saved?: string }>();
+  const summaryBg = conflictCount > 0 ? c.errorBg : ready ? c.successSoft : c.surface;
+  const summaryBorder = conflictCount > 0 ? c.error : ready ? c.success : c.line;
+  const psuPart = getPart(selection.psu);
+  const cpuPart = getPart(selection.cpu);
+
   return (
     <Screen
       back
       fallback="/builds"
-      title={build ? 'Tóm tắt cấu hình' : 'Tạo cấu hình'}
-      detail="Chọn linh kiện hoặc nạp nhanh cấu hình mẫu để kiểm tra tương thích, xem 3D và hỏi AI."
+      eyebrow="CẤU HÌNH"
+      title={name.trim() || (build ? 'Tóm tắt cấu hình' : 'Tạo cấu hình')}
+      action={
+        <IconButton
+          icon="content-save-outline"
+          label="Lưu nhanh cấu hình"
+          onPress={() => {
+            void save('save');
+          }}
+        />
+      }
     >
-      <Card style={styles.group}>
-        <View style={styles.spread}>
-          <Txt kind="heading">Thông tin cấu hình</Txt>
-          <Chip tone={picked === 5 ? 'green' : 'neutral'}>{picked}/5 linh kiện</Chip>
-        </View>
+      {/* Name & Presets */}
+      <View style={styles.stack}>
         <View style={{ gap: 6 }}>
           <Txt kind="button">Tên cấu hình</Txt>
           <TextInput
@@ -189,152 +232,248 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
             placeholderTextColor={c.muted}
             maxLength={64}
             style={{
-              minHeight: 51,
-              paddingHorizontal: 12,
+              minHeight: 48,
+              paddingHorizontal: 14,
               color: c.ink,
-              fontSize: 16,
-              backgroundColor: c.bg,
+              fontSize: 15,
+              backgroundColor: c.surface,
               borderColor: nameError ? c.error : c.line,
               borderWidth: 1,
-              borderRadius: 10,
+              borderRadius: 12,
             }}
           />
+          <Txt kind="caption" color={c.muted}>
+            1–64 ký tự, đặt tên để lưu và khôi phục sau khi mở lại app.
+          </Txt>
           {nameError && <ErrorText>Tên cần ít nhất một ký tự.</ErrorText>}
         </View>
 
         {!build && (
           <View style={{ gap: 8 }}>
-            <Txt kind="small">Nạp nhanh cấu hình mẫu (đạt chuẩn hoặc thử lỗi):</Txt>
+            <Txt kind="small" color={c.muted}>
+              Nạp nhanh cấu hình mẫu
+            </Txt>
             <View style={styles.wrap}>
-              {buildPresets.map((preset) => (
-                <Pressable
-                  key={preset.id}
-                  accessibilityRole="button"
-                  onPress={() => applyPreset(preset.id)}
-                  style={({ pressed }) => ({
-                    paddingHorizontal: 10,
-                    paddingVertical: 8,
-                    borderRadius: 10,
-                    borderWidth: 1,
-                    borderColor: preset.tone === 'ok' ? c.primary : c.warn,
-                    backgroundColor: preset.tone === 'ok' ? c.soft : c.warnBg,
-                    opacity: pressed ? 0.72 : 1,
-                  })}
-                >
-                  <Txt
-                    kind="small"
-                    color={preset.tone === 'ok' ? c.primary : c.warn}
-                    style={{ fontWeight: '700' }}
+              {buildPresets.map((preset) => {
+                const isOk = preset.tone === 'ok';
+                return (
+                  <Pressable
+                    key={preset.id}
+                    accessibilityRole="button"
+                    onPress={() => applyPreset(preset.id)}
+                    style={({ pressed }) => ({
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      backgroundColor: isOk ? c.primarySoft : c.errorBg,
+                      opacity: pressed ? 0.72 : 1,
+                    })}
                   >
-                    {preset.label}
-                  </Txt>
-                </Pressable>
-              ))}
+                    <Glyph
+                      name={isOk ? 'creation' : 'close-circle-outline'}
+                      size={13}
+                      color={isOk ? c.primary : c.error}
+                    />
+                    <Txt kind="caption" color={isOk ? c.primary : c.error} style={{ fontWeight: '600' }}>
+                      {preset.label}
+                    </Txt>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
         )}
+      </View>
+
+      {/* Compatibility Summary Card */}
+      <Card style={{ backgroundColor: summaryBg, borderColor: summaryBorder, gap: 12 }}>
+        <View style={styles.row}>
+          <Glyph
+            name={conflictCount > 0 ? 'close-circle-outline' : ready ? 'check-circle-outline' : 'information-outline'}
+            color={conflictCount > 0 ? c.error : ready ? c.success : c.primary}
+            size={24}
+          />
+          <View style={styles.flex}>
+            <Txt
+              kind="heading"
+              color={conflictCount > 0 ? c.error : ready ? c.success : c.ink}
+              style={{ fontSize: 17, lineHeight: 22 }}
+            >
+              {conflictCount > 0
+                ? `${conflictCount} xung đột cần sửa`
+                : ready
+                  ? 'Cấu hình tương thích hoàn toàn'
+                  : 'Đang kiểm tra cấu hình'}
+            </Txt>
+            <Txt kind="small" color={c.ink}>
+              {conflictCount > 0
+                ? `${passCount}/${totalCheckCount} kiểm tra đạt · chưa thể lắp ráp`
+                : ready
+                  ? `${totalCheckCount}/${totalCheckCount} kiểm tra đạt · sẵn sàng lắp ráp 3D`
+                  : `Đã chọn ${picked}/5 linh kiện`}
+            </Txt>
+          </View>
+        </View>
+
+        <View style={{ backgroundColor: c.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 }}>
+          {results.map((result, idx) => {
+            const isPass = result.status === 'pass';
+            const isConf = result.status === 'conflict';
+            return (
+              <View
+                key={result.ruleId}
+                style={[
+                  styles.spread,
+                  {
+                    paddingVertical: 8,
+                    borderBottomWidth: idx < results.length - 1 || powerAdvisory ? 1 : 0,
+                    borderBottomColor: c.line,
+                  },
+                ]}
+              >
+                <View style={styles.row}>
+                  <Glyph
+                    name={isConf ? 'close-circle-outline' : isPass ? 'check-circle-outline' : 'clock-outline'}
+                    color={isConf ? c.error : isPass ? c.success : c.muted}
+                    size={16}
+                  />
+                  <Txt kind="small" color={c.ink} style={{ fontWeight: '600' }}>
+                    {ruleLabels[result.ruleId as RuleId]}
+                  </Txt>
+                </View>
+                <Txt kind="mono" color={isConf ? c.error : isPass ? c.success : c.muted}>
+                  {ruleComparisonText(result, selection)}
+                </Txt>
+              </View>
+            );
+          })}
+
+          {powerAdvisory && psuPart?.category === 'psu' && cpuPart?.category === 'cpu' && (
+            <View style={[styles.spread, { paddingVertical: 8 }]}>
+              <View style={styles.row}>
+                <Glyph
+                  name={powerAdvisory.status === 'ok' ? 'check-circle-outline' : 'alert-outline'}
+                  color={powerAdvisory.status === 'ok' ? c.success : c.warn}
+                  size={16}
+                />
+                <Txt kind="small" color={c.ink} style={{ fontWeight: '600' }}>
+                  Công suất PSU
+                </Txt>
+              </View>
+              <Txt kind="mono" color={powerAdvisory.status === 'ok' ? c.success : c.warn}>
+                {`${psuPart.watts}W · ${cpuPart.tdp ?? 65}W TDP`}
+              </Txt>
+            </View>
+          )}
+        </View>
       </Card>
 
+      {powerAdvisory?.status === 'warn' && (
+        <Card style={{ backgroundColor: c.warnBg, borderColor: c.warn }}>
+          <View style={styles.row}>
+            <Glyph name="flash-alert-outline" color={c.warn} size={20} />
+            <Txt kind="button" color={c.warn}>
+              Cảnh báo công suất bộ nguồn
+            </Txt>
+          </View>
+          <Txt kind="small" style={{ color: c.ink }}>
+            {powerAdvisory.message}
+          </Txt>
+        </Card>
+      )}
+
+      {results.map(
+        (result) =>
+          result.status === 'conflict' && (
+            <ConflictCard
+              key={result.ruleId}
+              conflict={result}
+              selection={selection}
+              onReplace={(id) => choose(result.part.category, id)}
+              onReplaceBoard={(id) => choose('board', id)}
+            />
+          ),
+      )}
+
+      {/* 5-Slot Component List */}
       <View style={styles.stack}>
-        <Heading title="Linh kiện đã chọn" />
+        <Heading title="Linh kiện" action={<Chip tone="info">{`${picked}/5 đã chọn`}</Chip>} />
         {categories.map((category) => {
           const part = getPart(selection[category]);
+          const hasConflict = conflictCategories.has(category);
           return (
             <View key={category} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={styles.flex}>
-                <ActionRow
-                  icon={categoryInfo[category].icon}
-                  title={categoryInfo[category].label}
-                  detail={part?.name ?? 'Chưa chọn linh kiện'}
-                  onPress={() => setPicker(category)}
-                  trailing={<Glyph name={part ? 'swap-horizontal' : 'plus'} color={c.primary} />}
-                />
-              </View>
-              {part && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Chọn hoặc đổi ${categoryInfo[category].label}`}
+                onPress={() => setPicker(category)}
+                style={({ pressed }) => [
+                  styles.action,
+                  styles.flex,
+                  {
+                    backgroundColor: c.surface,
+                    borderColor: hasConflict ? c.error : c.line,
+                    borderWidth: hasConflict ? 1.5 : 1,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.mark,
+                    { backgroundColor: hasConflict ? c.errorBg : c.soft },
+                  ]}
+                >
+                  <Glyph
+                    name={categoryInfo[category].icon}
+                    color={hasConflict ? c.error : c.primary}
+                    size={21}
+                  />
+                </View>
+                <View style={[styles.flex, { gap: 2 }]}>
+                  <Txt kind="caption" color={c.muted} style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                    {categoryInfo[category].short}
+                  </Txt>
+                  <Txt kind="button" style={{ fontSize: 15, lineHeight: 20 }}>
+                    {part?.name ?? 'Chưa chọn linh kiện'}
+                  </Txt>
+                  {part ? (
+                    <Txt kind="mono" color={hasConflict ? c.error : c.primary}>
+                      {catalogSpecs(part).map((s) => s.value).join(' · ')}
+                    </Txt>
+                  ) : null}
+                </View>
+                <Txt kind="small" color={hasConflict ? c.error : c.primary} style={{ fontWeight: '700' }}>
+                  {part ? 'Đổi' : 'Chọn'}
+                </Txt>
+              </Pressable>
+
+              {part ? (
                 <IconButton
                   icon="cube-outline"
                   label={`Xem mô hình 3D của ${part.name}`}
                   onPress={() => setPreview3D(part)}
                 />
-              )}
+              ) : null}
             </View>
           );
         })}
       </View>
 
-      <View style={styles.stack}>
-        <Heading title="Kiểm tra tương thích" />
-        <Card>
-          {results.map((result) => (
-            <View key={result.ruleId} style={styles.spread}>
-              <Txt kind="button" style={styles.flex}>
-                {ruleLabels[result.ruleId]}
-              </Txt>
-              <Chip
-                tone={
-                  result.status === 'pass'
-                    ? 'green'
-                    : result.status === 'conflict'
-                      ? 'error'
-                      : 'neutral'
-                }
-              >
-                {result.status === 'pass'
-                  ? 'Đạt'
-                  : result.status === 'conflict'
-                    ? 'Xung đột'
-                    : 'Chưa đủ dữ liệu'}
-              </Chip>
-            </View>
-          ))}
-          {powerAdvisory && (
-            <View style={[styles.spread, { borderTopWidth: 1, borderColor: c.line, paddingTop: 8 }]}>
-              <Txt kind="button" style={styles.flex}>
-                Khuyến nghị công suất PSU
-              </Txt>
-              <Chip tone={powerAdvisory.status === 'ok' ? 'green' : 'warn'}>
-                {powerAdvisory.status === 'ok' ? 'Phù hợp' : 'Sát tải'}
-              </Chip>
-            </View>
-          )}
-        </Card>
-
-        {powerAdvisory?.status === 'warn' && (
-          <Card style={{ backgroundColor: c.warnBg, borderColor: c.warn }}>
-            <View style={styles.row}>
-              <Glyph name="flash-alert-outline" color={c.warn} size={20} />
-              <Txt kind="button" color={c.warn}>
-                Cảnh báo công suất bộ nguồn
-              </Txt>
-            </View>
-            <Txt>{powerAdvisory.message}</Txt>
-          </Card>
-        )}
-
-        {results.map(
-          (result) =>
-            result.status === 'conflict' && (
-              <ConflictCard
-                key={result.ruleId}
-                conflict={result}
-                selection={selection}
-                onReplace={(id) => choose(result.part.category, id)}
-                onReplaceBoard={(id) => choose('board', id)}
-              />
-            ),
-        )}
-
-        <BuildAiAdvisor selection={selection} />
-      </View>
+      <BuildAiAdvisor selection={selection} />
 
       <View style={styles.stack}>
-        {error && <ErrorText>{error}</ErrorText>}
+        {error ? <ErrorText>{error}</ErrorText> : null}
         {(saved || (savedParam === '1' && build && name === build.name && !changed)) && (
-          <Txt color={c.primary}>Cấu hình đã được lưu.</Txt>
+          <Chip tone="success">Cấu hình đã được lưu.</Chip>
         )}
         <Button
           label="Lưu cấu hình"
           icon="content-save-outline"
+          fullWidth
           busy={busy}
           onPress={() => {
             void save('save');
@@ -342,14 +481,22 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
         />
         <Button
           label="Bắt đầu lắp ráp 3D"
-          icon="cube-outline"
-          secondary
+          icon="wrench-outline"
+          variant="secondary"
+          fullWidth
           disabled={!ready || busy}
           onPress={() => {
             void save('assembly');
           }}
         />
-        {!ready && <Txt kind="small">Chọn đủ năm linh kiện và xử lý tất cả lỗi để mở lắp ráp.</Txt>}
+        {!ready && (
+          <View style={[styles.row, { justifyContent: 'center', gap: 6 }]}>
+            <Glyph name="lock-outline" size={14} color={c.muted} />
+            <Txt kind="small" color={c.muted}>
+              Chọn đủ 5 linh kiện và xử lý tất cả lỗi để mở lắp ráp.
+            </Txt>
+          </View>
+        )}
       </View>
 
       {picker && (

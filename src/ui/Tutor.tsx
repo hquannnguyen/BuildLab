@@ -29,7 +29,10 @@ export function Tutor({ selection, conflict }: { selection: Selection; conflict:
   useEffect(() => {
     setAnswer(null);
     setBusy(null);
-    return () => { pending.current?.abort(); pending.current = null; };
+    return () => {
+      pending.current?.abort();
+      pending.current = null;
+    };
   }, [key, conflict.ruleId]);
 
   async function ask(mode: TutorMode) {
@@ -39,7 +42,10 @@ export function Tutor({ selection, conflict }: { selection: Selection; conflict:
       mode,
     };
     const endpoint = process.env.EXPO_PUBLIC_TUTOR_URL?.trim().replace(/\/$/, '');
-    if (!endpoint) { setAnswer(fallback); return; }
+    if (!endpoint) {
+      setAnswer(fallback);
+      return;
+    }
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
@@ -48,57 +54,86 @@ export function Tutor({ selection, conflict }: { selection: Selection; conflict:
     setAnswer(null);
     try {
       const response = await fetch(`${endpoint}/v1/tutor/explanations`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({ catalogVersion, mode, locale: 'vi', ruleId: conflict.ruleId, selection }),
       });
       if (!response.ok) throw new Error('Tutor unavailable');
-      const result = await response.json() as Partial<Answer> & { ruleId?: string };
-      if (result.ruleId !== conflict.ruleId || typeof result.explanation !== 'string' || !result.explanation.trim()
-        || result.explanation.length > 1800 || (result.source !== 'ai' && result.source !== 'local')) {
+      const result = (await response.json()) as Partial<Answer> & { ruleId?: string };
+      if (
+        result.ruleId !== conflict.ruleId ||
+        typeof result.explanation !== 'string' ||
+        !result.explanation.trim() ||
+        result.explanation.length > 1800 ||
+        (result.source !== 'ai' && result.source !== 'local')
+      ) {
         throw new Error('Invalid explanation');
       }
-      if (pending.current === controller) setAnswer({ explanation: result.explanation, source: result.source, mode });
+      if (pending.current === controller) {
+        setAnswer({ explanation: result.explanation, source: result.source, mode });
+      }
     } catch {
       if (pending.current === controller) setAnswer(fallback);
     } finally {
       clearTimeout(timeout);
-      if (pending.current === controller) { pending.current = null; setBusy(null); }
+      if (pending.current === controller) {
+        pending.current = null;
+        setBusy(null);
+      }
     }
   }
 
   return (
     <View style={styles.stack}>
+      <Button
+        label="Giải thích bằng AI"
+        icon="creation"
+        variant="ghost"
+        fullWidth
+        busy={busy === 'explain'}
+        disabled={Boolean(busy && busy !== 'explain')}
+        onPress={() => {
+          void ask('explain');
+        }}
+      />
+
       <View style={styles.wrap}>
-        <Button
-          label="Giải thích bằng AI"
-          icon="creation"
-          secondary
-          busy={busy === 'explain'}
-          disabled={Boolean(busy && busy !== 'explain')}
-          onPress={() => { void ask('explain'); }}
-        />
         {followUps.map((item) => (
-          <Button
+          <Pressable
             key={item.mode}
-            label={item.label}
-            secondary
-            busy={busy === item.mode}
+            accessibilityRole="button"
             disabled={Boolean(busy && busy !== item.mode)}
-            onPress={() => { void ask(item.mode); }}
-          />
+            onPress={() => {
+              void ask(item.mode);
+            }}
+            style={({ pressed }) => ({
+              backgroundColor: c.infoSoft,
+              borderRadius: 999,
+              paddingHorizontal: 11,
+              paddingVertical: 6,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+              opacity: busy && busy !== item.mode ? 0.45 : pressed ? 0.72 : 1,
+            })}
+          >
+            <Glyph name="information-outline" size={14} color={c.info} />
+            <Txt kind="caption" color={c.info} style={{ fontWeight: '600' }}>
+              {busy === item.mode ? 'Đang hỏi...' : item.label}
+            </Txt>
+          </Pressable>
         ))}
       </View>
 
       {answer && (
-        <Card style={{ backgroundColor: c.soft, borderColor: c.primary }}>
+        <Card style={{ backgroundColor: c.infoSoft, borderColor: c.info }}>
           <View style={styles.spread}>
             <View style={styles.row}>
-              <Glyph name="robot-outline" color={c.primary} size={20} />
-              <Chip tone="green">
-                {answer.source === 'ai' ? 'AI Tutor' : 'AI Trợ giảng tại thiết bị'}
-              </Chip>
+              <Glyph name="robot-outline" color={c.info} size={20} />
+              <Chip tone="info">{answer.source === 'ai' ? 'AI Tutor' : 'AI Trợ giảng tại thiết bị'}</Chip>
             </View>
-            <Txt kind="small" color={c.muted}>
+            <Txt kind="caption" color={c.muted}>
               {answer.mode === 'consequence'
                 ? 'Rủi ro phần cứng'
                 : answer.mode === 'board_alt'
@@ -108,7 +143,9 @@ export function Tutor({ selection, conflict }: { selection: Selection; conflict:
                     : 'Phân tích chi tiết'}
             </Txt>
           </View>
-          <Txt>{answer.explanation}</Txt>
+          <Txt kind="small" style={{ color: c.ink, lineHeight: 20 }}>
+            {answer.explanation}
+          </Txt>
         </Card>
       )}
     </View>
@@ -131,21 +168,63 @@ export function ConflictCard({
   const boardCandidate = boardSuggestions(selection, conflict)[0];
 
   return (
-    <Card style={{ borderColor: c.error, borderWidth: 1 }}>
-      <View style={styles.wrap}>
-        <Chip tone="error">Xung đột {conflict.ruleId}</Chip>
+    <Card style={{ borderColor: c.error, borderWidth: 1.5, gap: 12 }}>
+      <Chip tone="error">{`Xung đột ${conflict.ruleId}`}</Chip>
+
+      {/* Side-by-side 2-box comparison */}
+      <View style={[styles.row, { alignItems: 'stretch', gap: 8 }]}>
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: c.soft,
+            borderRadius: 12,
+            padding: 11,
+            gap: 3,
+          }}
+        >
+          <Txt kind="button" style={{ fontSize: 14, lineHeight: 19 }}>
+            {conflict.part.name}
+          </Txt>
+          <Txt kind="mono" color={c.error}>
+            {conflict.observed}
+          </Txt>
+        </View>
+
+        <View style={{ justifyContent: 'center' }}>
+          <Glyph name="swap-horizontal" size={20} color={c.muted} />
+        </View>
+
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: c.soft,
+            borderRadius: 12,
+            padding: 11,
+            gap: 3,
+          }}
+        >
+          <Txt kind="button" style={{ fontSize: 14, lineHeight: 19 }}>
+            {conflict.board.name}
+          </Txt>
+          <Txt kind="mono" color={c.primary}>
+            {`hỗ trợ ${conflict.accepted.join('/')}`}
+          </Txt>
+        </View>
       </View>
-      <Txt kind="heading">{conflict.part.name} và {conflict.board.name}</Txt>
-      <Txt>{conflict.message}</Txt>
+
+      <Txt kind="small" style={{ color: c.ink, lineHeight: 20 }}>
+        {conflict.message}
+      </Txt>
 
       {candidates.length > 0 && onReplace && (
-        <View style={styles.wrap}>
+        <View style={styles.stack}>
           {candidates.slice(0, 2).map((candidate, idx) => (
             <Button
               key={candidate.id}
               label={`Thay bằng ${candidate.name}`}
               icon="swap-horizontal"
-              secondary={idx > 0}
+              variant={idx === 0 ? 'primary' : 'secondary'}
+              fullWidth
               onPress={() => onReplace(candidate.id)}
             />
           ))}
@@ -153,27 +232,12 @@ export function ConflictCard({
       )}
 
       {boardCandidate && onReplaceBoard && (
-        <Pressable
-          accessibilityRole="button"
+        <Button
+          variant="secondary"
+          fullWidth
+          label={`Hoặc đổi bo mạch sang ${boardCandidate.name}`}
           onPress={() => onReplaceBoard(boardCandidate.id)}
-          style={({ pressed }) => ({
-            paddingHorizontal: 12,
-            paddingVertical: 10,
-            borderRadius: 11,
-            borderWidth: 1,
-            borderColor: c.line,
-            backgroundColor: c.soft,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-            opacity: pressed ? 0.72 : 1,
-          })}
-        >
-          <Glyph name="expansion-card-variant" color={c.primary} size={18} />
-          <Txt kind="small" color={c.primary} style={{ fontWeight: '700', flex: 1 }}>
-            Hoặc giữ {conflict.part.name} và đổi bo mạch sang {boardCandidate.name}
-          </Txt>
-        </Pressable>
+        />
       )}
 
       <Tutor selection={selection} conflict={conflict} />
@@ -191,7 +255,10 @@ export function BuildAiAdvisor({ selection }: { selection: Selection }) {
   useEffect(() => {
     setSummary(null);
     setBusy(false);
-    return () => { pending.current?.abort(); pending.current = null; };
+    return () => {
+      pending.current?.abort();
+      pending.current = null;
+    };
   }, [key]);
 
   async function analyze() {
@@ -214,43 +281,57 @@ export function BuildAiAdvisor({ selection }: { selection: Selection }) {
         body: JSON.stringify({ catalogVersion, locale: 'vi', selection }),
       });
       if (!res.ok) throw new Error('Tutor review unavailable');
-      const data = await res.json() as { explanation?: string; source?: 'ai' | 'local' };
-      if (!data.explanation || (data.source !== 'ai' && data.source !== 'local')) throw new Error('Invalid review');
-      if (pending.current === controller) setSummary({ text: data.explanation, source: data.source });
+      const data = (await res.json()) as { explanation?: string; source?: 'ai' | 'local' };
+      if (!data.explanation || (data.source !== 'ai' && data.source !== 'local')) {
+        throw new Error('Invalid review');
+      }
+      if (pending.current === controller) {
+        setSummary({ text: data.explanation, source: data.source });
+      }
     } catch {
       if (pending.current === controller) setSummary({ text: localText, source: 'local' });
     } finally {
       clearTimeout(timeout);
-      if (pending.current === controller) { pending.current = null; setBusy(false); }
+      if (pending.current === controller) {
+        pending.current = null;
+        setBusy(false);
+      }
     }
   }
 
   return (
-    <Card style={styles.group}>
+    <Card style={{ backgroundColor: c.infoSoft, borderColor: c.line, gap: 12 }}>
       <View style={styles.spread}>
         <View style={styles.row}>
-          <Glyph name="creation" color={c.primary} size={20} />
-          <Txt kind="heading">AI Đánh giá cấu hình</Txt>
+          <Glyph name="creation" color={c.info} size={20} />
+          <Txt kind="heading" style={{ fontSize: 17 }}>
+            AI đánh giá cấu hình
+          </Txt>
         </View>
-        {summary && (
-          <Chip tone="green">{summary.source === 'ai' ? 'AI Tutor' : 'Phân tích tại thiết bị'}</Chip>
-        )}
+        {summary ? (
+          <Chip tone="info">{summary.source === 'ai' ? 'AI Tutor' : 'Tại thiết bị'}</Chip>
+        ) : null}
       </View>
-      <Txt kind="muted">
-        Phân tích tổng hợp Socket, RAM, chuẩn lưu trữ, công suất PSU và lưu ý khi lắp đặt thực tế.
+      <Txt kind="small" style={{ color: c.ink, lineHeight: 20 }}>
+        Nhận xét cân bằng hiệu năng, nguồn và khả năng nâng cấp. Chỉ là gợi ý — kết quả kiểm tra tương thích vẫn do quy tắc cục bộ quyết định.
       </Txt>
       <Button
-        label={summary ? 'Phân tích lại cấu hình' : 'Phân tích cấu hình bằng AI'}
-        icon="robot-outline"
-        secondary
+        label={summary ? 'Phân tích lại cấu hình bằng AI' : 'Phân tích cấu hình bằng AI'}
+        icon="creation"
+        variant="secondary"
+        fullWidth
         busy={busy}
-        onPress={() => { void analyze(); }}
+        onPress={() => {
+          void analyze();
+        }}
       />
-      {summary && (
-        <View style={{ backgroundColor: c.soft, borderRadius: 12, padding: 12 }}>
-          <Txt>{summary.text}</Txt>
+      {summary ? (
+        <View style={{ backgroundColor: c.surface, borderRadius: 12, padding: 12 }}>
+          <Txt kind="small" style={{ color: c.ink, lineHeight: 20 }}>
+            {summary.text}
+          </Txt>
         </View>
-      )}
+      ) : null}
     </Card>
   );
 }
