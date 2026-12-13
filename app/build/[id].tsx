@@ -19,10 +19,10 @@ import {
   evaluatePowerAdvisory,
   formatBuildName,
   resumeStep,
-  ruleLabels,
   updateBuild,
 } from '../../src/domain/learning';
 import type { Build, Check } from '../../src/domain/learning';
+import { useI18n } from '../../src/ui/i18n';
 import { Part3DViewer } from '../../src/ui/Part3DViewer';
 import {
   Button,
@@ -42,17 +42,21 @@ import {
 import { Sheet } from '../../src/ui/Sheet';
 import { BuildAiAdvisor, ConflictCard } from '../../src/ui/Tutor';
 
-function ruleComparisonText(check: Check, selection: Selection): string {
+function ruleComparisonText(
+  check: Check,
+  selection: Selection,
+  pendingLabel: string,
+  passLabel: string,
+): string {
   const board = getPart(selection.board);
   const cpu = getPart(selection.cpu);
   const memory = getPart(selection.memory);
   const storage = getPart(selection.storage);
 
   if (check.status === 'conflict') {
-    const accepted = check.accepted.join('/');
-    return `${check.observed} ≠ ${accepted}`;
+    return `${check.observed} ≠ ${check.accepted.join('/')}`;
   }
-  if (check.status === 'pending') return 'Chưa đủ';
+  if (check.status === 'pending') return pendingLabel;
   if (check.ruleId === 'C01' && cpu?.category === 'cpu' && board?.category === 'board') {
     return `${cpu.socket} = ${board.socket}`;
   }
@@ -62,19 +66,20 @@ function ruleComparisonText(check: Check, selection: Selection): string {
   if (check.ruleId === 'C03' && storage?.category === 'storage' && board?.category === 'board') {
     return `${storage.storageInterface} ∈ ${board.interfaces.join('/')}`;
   }
-  return 'Đạt';
+  return passLabel;
 }
 
 export default function BuildRoute() {
   const params = useLocalSearchParams<{ id: string; example?: string }>();
   const { state } = useProgress();
+  const { t } = useI18n();
   const build = params.id === 'new' ? undefined : state.builds.find((item) => item.id === params.id);
   if (!build && params.id !== 'new') {
     return (
-      <Screen back fallback="/builds" title="Cấu hình">
+      <Screen back fallback="/builds" title={t('build.summaryTitle')}>
         <Empty
-          title="Không tìm thấy cấu hình"
-          detail="Mở danh sách để chọn hoặc tạo cấu hình."
+          title={t('build.notFoundTitle')}
+          detail={t('build.notFoundDetail')}
           icon="layers-outline"
         />
       </Screen>
@@ -103,6 +108,7 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
   const [saved, setSaved] = useState(false);
   const nameInput = useRef<TextInput>(null);
   const { saveBuild } = useProgress();
+  const { t, categoryLabel, categoryShort, ruleLabel, presetLabel } = useI18n();
   const router = useRouter();
   const c = useColors();
 
@@ -131,8 +137,11 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
     const preset = buildPresets.find((item) => item.id === presetId);
     if (!preset) return;
     setSelection({ ...preset.selection });
-    if (!name.trim() || buildPresets.some((p) => p.label === name.trim())) {
-      setName(preset.label);
+    if (
+      !name.trim() ||
+      buildPresets.some((p) => p.label === name.trim() || presetLabel(p.id) === name.trim())
+    ) {
+      setName(presetLabel(preset.id));
     }
     setNameError(false);
     setSaved(false);
@@ -143,7 +152,7 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
     const clean = formatBuildName(name);
     if (!clean) {
       setNameError(true);
-      setError('Nhập tên cấu hình trước khi lưu.');
+      setError(t('build.nameSaveError'));
       nameInput.current?.focus();
       return;
     }
@@ -184,7 +193,7 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
         setSaved(true);
       }
     } catch {
-      setError('Chưa lưu được cấu hình. Lựa chọn vẫn còn, hãy thử lại.');
+      setError(t('build.saveError'));
     } finally {
       setBusy(false);
     }
@@ -200,12 +209,12 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
     <Screen
       back
       fallback="/builds"
-      eyebrow="CẤU HÌNH"
-      title={name.trim() || (build ? 'Tóm tắt cấu hình' : 'Tạo cấu hình')}
+      eyebrow={t('build.eyebrow')}
+      title={name.trim() || (build ? t('build.summaryTitle') : t('build.newTitle'))}
       action={
         <IconButton
           icon="content-save-outline"
-          label="Lưu nhanh cấu hình"
+          label={t('build.quickSave')}
           onPress={() => {
             void save('save');
           }}
@@ -215,11 +224,11 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
       {/* Name & Presets */}
       <View style={styles.stack}>
         <View style={{ gap: 6 }}>
-          <Txt kind="button">Tên cấu hình</Txt>
+          <Txt kind="button">{t('build.nameLabel')}</Txt>
           <TextInput
             ref={nameInput}
             value={name}
-            accessibilityLabel="Tên cấu hình"
+            accessibilityLabel={t('build.nameLabel')}
             onChangeText={(value) => {
               setName(value);
               setSaved(false);
@@ -228,7 +237,7 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
                 setError('');
               }
             }}
-            placeholder="Ví dụ: PC học tập"
+            placeholder={t('build.namePlaceholder')}
             placeholderTextColor={c.muted}
             maxLength={64}
             style={{
@@ -243,15 +252,15 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
             }}
           />
           <Txt kind="caption" color={c.muted}>
-            1–64 ký tự, đặt tên để lưu và khôi phục sau khi mở lại app.
+            {t('build.nameHint')}
           </Txt>
-          {nameError && <ErrorText>Tên cần ít nhất một ký tự.</ErrorText>}
+          {nameError && <ErrorText>{t('build.nameError')}</ErrorText>}
         </View>
 
         {!build && (
           <View style={{ gap: 8 }}>
             <Txt kind="small" color={c.muted}>
-              Nạp nhanh cấu hình mẫu
+              {t('build.presetsLabel')}
             </Txt>
             <View style={styles.wrap}>
               {buildPresets.map((preset) => {
@@ -278,7 +287,7 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
                       color={isOk ? c.primary : c.error}
                     />
                     <Txt kind="caption" color={isOk ? c.primary : c.error} style={{ fontWeight: '600' }}>
-                      {preset.label}
+                      {presetLabel(preset.id)}
                     </Txt>
                   </Pressable>
                 );
@@ -303,17 +312,17 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
               style={{ fontSize: 17, lineHeight: 22 }}
             >
               {conflictCount > 0
-                ? `${conflictCount} xung đột cần sửa`
+                ? t('build.conflictsHeader', { count: conflictCount })
                 : ready
-                  ? 'Cấu hình tương thích hoàn toàn'
-                  : 'Đang kiểm tra cấu hình'}
+                  ? t('build.allPassHeader')
+                  : t('build.checkingHeader')}
             </Txt>
             <Txt kind="small" color={c.ink}>
               {conflictCount > 0
-                ? `${passCount}/${totalCheckCount} kiểm tra đạt · chưa thể lắp ráp`
+                ? t('build.checksFailSub', { pass: passCount, total: totalCheckCount })
                 : ready
-                  ? `${totalCheckCount}/${totalCheckCount} kiểm tra đạt · sẵn sàng lắp ráp 3D`
-                  : `Đã chọn ${picked}/5 linh kiện`}
+                  ? t('build.checksPassSub', { total: totalCheckCount })
+                  : t('build.pickedSub', { picked })}
             </Txt>
           </View>
         </View>
@@ -341,11 +350,11 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
                     size={16}
                   />
                   <Txt kind="small" color={c.ink} style={{ fontWeight: '600' }}>
-                    {ruleLabels[result.ruleId as RuleId]}
+                    {ruleLabel(result.ruleId as RuleId)}
                   </Txt>
                 </View>
                 <Txt kind="mono" color={isConf ? c.error : isPass ? c.success : c.muted}>
-                  {ruleComparisonText(result, selection)}
+                  {ruleComparisonText(result, selection, t('build.pendingShort'), t('build.passShort'))}
                 </Txt>
               </View>
             );
@@ -360,7 +369,7 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
                   size={16}
                 />
                 <Txt kind="small" color={c.ink} style={{ fontWeight: '600' }}>
-                  Công suất PSU
+                  {t('build.psuLabel')}
                 </Txt>
               </View>
               <Txt kind="mono" color={powerAdvisory.status === 'ok' ? c.success : c.warn}>
@@ -376,7 +385,7 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
           <View style={styles.row}>
             <Glyph name="flash-alert-outline" color={c.warn} size={20} />
             <Txt kind="button" color={c.warn}>
-              Cảnh báo công suất bộ nguồn
+              {t('build.psuWarnTitle')}
             </Txt>
           </View>
           <Txt kind="small" style={{ color: c.ink }}>
@@ -400,7 +409,7 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
 
       {/* 5-Slot Component List */}
       <View style={styles.stack}>
-        <Heading title="Linh kiện" action={<Chip tone="info">{`${picked}/5 đã chọn`}</Chip>} />
+        <Heading title={t('build.partsHeading')} action={<Chip tone="info">{t('build.pickedChip', { picked })}</Chip>} />
         {categories.map((category) => {
           const part = getPart(selection[category]);
           const hasConflict = conflictCategories.has(category);
@@ -408,7 +417,7 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
             <View key={category} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Chọn hoặc đổi ${categoryInfo[category].label}`}
+                accessibilityLabel={categoryLabel(category)}
                 onPress={() => setPicker(category)}
                 style={({ pressed }) => [
                   styles.action,
@@ -435,10 +444,10 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
                 </View>
                 <View style={[styles.flex, { gap: 2 }]}>
                   <Txt kind="caption" color={c.muted} style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    {categoryInfo[category].short}
+                    {categoryShort(category)}
                   </Txt>
                   <Txt kind="button" style={{ fontSize: 15, lineHeight: 20 }}>
-                    {part?.name ?? 'Chưa chọn linh kiện'}
+                    {part?.name ?? t('build.unselected')}
                   </Txt>
                   {part ? (
                     <Txt kind="mono" color={hasConflict ? c.error : c.primary}>
@@ -447,14 +456,14 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
                   ) : null}
                 </View>
                 <Txt kind="small" color={hasConflict ? c.error : c.primary} style={{ fontWeight: '700' }}>
-                  {part ? 'Đổi' : 'Chọn'}
+                  {part ? t('build.change') : t('build.select')}
                 </Txt>
               </Pressable>
 
               {part ? (
                 <IconButton
                   icon="cube-outline"
-                  label={`Xem mô hình 3D của ${part.name}`}
+                  label={part.name}
                   onPress={() => setPreview3D(part)}
                 />
               ) : null}
@@ -468,10 +477,10 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
       <View style={styles.stack}>
         {error ? <ErrorText>{error}</ErrorText> : null}
         {(saved || (savedParam === '1' && build && name === build.name && !changed)) && (
-          <Chip tone="success">Cấu hình đã được lưu.</Chip>
+          <Chip tone="success">{t('build.savedChip')}</Chip>
         )}
         <Button
-          label="Lưu cấu hình"
+          label={t('build.saveBtn')}
           icon="content-save-outline"
           fullWidth
           busy={busy}
@@ -480,7 +489,7 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
           }}
         />
         <Button
-          label="Bắt đầu lắp ráp 3D"
+          label={t('build.startAssemblyBtn')}
           icon="wrench-outline"
           variant="secondary"
           fullWidth
@@ -493,7 +502,7 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
           <View style={[styles.row, { justifyContent: 'center', gap: 6 }]}>
             <Glyph name="lock-outline" size={14} color={c.muted} />
             <Txt kind="small" color={c.muted}>
-              Chọn đủ 5 linh kiện và xử lý tất cả lỗi để mở lắp ráp.
+              {t('build.lockedHint')}
             </Txt>
           </View>
         )}
@@ -501,7 +510,7 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
 
       {picker && (
         <Sheet
-          title={`Chọn ${categoryInfo[picker].label.toLocaleLowerCase('vi')}`}
+          title={t('build.pickTitle', { category: categoryLabel(picker).toLocaleLowerCase() })}
           close={() => setPicker(null)}
         >
           {categoryParts(picker).map((part) => (
@@ -516,19 +525,19 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
       )}
 
       {preview3D && (
-        <Sheet title={`Mô hình 3D: ${preview3D.name}`} close={() => setPreview3D(null)}>
+        <Sheet title={t('build.previewTitle', { name: preview3D.name })} close={() => setPreview3D(null)}>
           <Part3DViewer part={preview3D} />
           <Txt>{preview3D.summary}</Txt>
         </Sheet>
       )}
 
       {confirm && (
-        <Sheet title="Thay linh kiện đã lắp?" close={() => setConfirm(null)}>
-          <Txt>Thay đổi cấu hình sẽ đặt lại tiến độ lắp của cấu hình này.</Txt>
+        <Sheet title={t('build.resetModalTitle')} close={() => setConfirm(null)}>
+          <Txt>{t('build.resetModalBody')}</Txt>
           <View style={styles.wrap}>
-            <Button label="Xem lại" secondary onPress={() => setConfirm(null)} />
+            <Button label={t('build.reviewBtn')} secondary onPress={() => setConfirm(null)} />
             <Button
-              label="Lưu và đặt lại tiến độ"
+              label={t('build.saveResetBtn')}
               onPress={() => {
                 void save(confirm, true);
               }}

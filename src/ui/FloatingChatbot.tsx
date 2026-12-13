@@ -14,9 +14,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useProgress } from '../data/progress';
 import { catalogVersion } from '../domain/catalog';
-import { answerChatOffline, defaultQuickPrompts } from '../domain/chatbot';
+import { answerChatOffline, quickPromptsForLocale } from '../domain/chatbot';
 import type { ChatAction, ChatReply } from '../domain/chatbot';
 import { canAssemble } from '../domain/learning';
+import { useI18n } from './i18n';
 import { Button, Card, Chip, Glyph, Txt, styles, useColors } from './kit';
 
 export type ChatMessage = {
@@ -49,10 +50,11 @@ export function ChatbotPanel({
   const c = useColors();
   const router = useRouter();
   const { state } = useProgress();
+  const { locale, t } = useI18n();
   const activeBuild = state.builds.find((b) => b.id === state.activeId);
 
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
-    const welcome = answerChatOffline('xin chao', { activeBuild, attempts: state.attempts });
+    const welcome = answerChatOffline('xin chao', { activeBuild, attempts: state.attempts, locale });
     return [
       {
         id: 'welcome',
@@ -82,6 +84,23 @@ export function ChatbotPanel({
   }, []);
 
   useEffect(() => {
+    setMessages((prev) => {
+      if (prev.length !== 1 || !prev[0]?.id.startsWith('welcome')) return prev;
+      const welcome = answerChatOffline('xin chao', { activeBuild, attempts: state.attempts, locale });
+      return [
+        {
+          ...prev[0],
+          text: welcome.text,
+          source: welcome.source,
+          topic: welcome.topic,
+          suggestions: welcome.suggestions,
+          actions: welcome.actions,
+        },
+      ];
+    });
+  }, [locale, activeBuild, state.attempts]);
+
+  useEffect(() => {
     const timer = setTimeout(() => {
       scrollRef.current?.scrollToEnd({ animated: true });
     }, 60);
@@ -92,7 +111,7 @@ export function ChatbotPanel({
     pendingRef.current?.abort();
     pendingRef.current = null;
     setBusy(false);
-    const welcome = answerChatOffline('xin chao', { activeBuild, attempts: state.attempts });
+    const welcome = answerChatOffline('xin chao', { activeBuild, attempts: state.attempts, locale });
     setMessages([
       {
         id: `welcome-${Date.now()}`,
@@ -118,7 +137,7 @@ export function ChatbotPanel({
     };
     setMessages((prev) => [...prev, userMsg]);
 
-    const offlineReply = answerChatOffline(question, { activeBuild, attempts: state.attempts });
+    const offlineReply = answerChatOffline(question, { activeBuild, attempts: state.attempts, locale });
     const endpoint = process.env.EXPO_PUBLIC_TUTOR_URL?.trim().replace(/\/$/, '');
 
     if (!endpoint) {
@@ -147,7 +166,7 @@ export function ChatbotPanel({
         signal: controller.signal,
         body: JSON.stringify({
           catalogVersion,
-          locale: 'vi',
+          locale,
           message: question,
           selection: activeBuild?.selection,
         }),
@@ -186,7 +205,7 @@ export function ChatbotPanel({
   }
 
   const latestBot = [...messages].reverse().find((m) => m.role === 'bot');
-  const quickChips = latestBot?.suggestions?.length ? latestBot.suggestions : [...defaultQuickPrompts.slice(0, 4)];
+  const quickChips = latestBot?.suggestions?.length ? latestBot.suggestions : [...quickPromptsForLocale(locale).slice(0, 4)];
 
   return (
     <View style={{ flex: 1, backgroundColor: c.surface }}>
@@ -215,17 +234,17 @@ export function ChatbotPanel({
             </View>
             <View style={styles.flex}>
               <Txt kind="button" color={c.primaryText}>
-                Trợ giảng BuildLab
+                {t('chat.title')}
               </Txt>
               <Txt kind="small" color="rgba(255,255,255,0.82)" style={{ fontSize: 12 }}>
-                Hỏi đáp phần cứng & lắp PC 3D
+                {t('chat.subtitle')}
               </Txt>
             </View>
           </View>
           <View style={styles.row}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Làm mới hội thoại"
+              accessibilityLabel={t('chat.refreshA11y')}
               onPress={resetConversation}
               style={({ pressed }) => ({
                 width: 34,
@@ -242,7 +261,7 @@ export function ChatbotPanel({
             {onClose ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Thu gọn cửa sổ chat"
+                accessibilityLabel={t('chat.closeA11y')}
                 onPress={onClose}
                 style={({ pressed }) => ({
                   width: 34,
@@ -275,17 +294,17 @@ export function ChatbotPanel({
             <Txt kind="small" color={c.primaryText} style={{ fontSize: 12, flexShrink: 1 }}>
               {activeBuild.name} ·{' '}
               {canAssemble(activeBuild.selection)
-                ? `Đạt 3/3 (${activeBuild.completed.length}/7 bước)`
-                : 'Đang kiểm tra'}
+                ? t('chat.readyShort', { done: activeBuild.completed.length })
+                : t('chat.checkingShort')}
             </Txt>
             <Pressable
               accessibilityRole="button"
               onPress={() => {
-                void sendQuestion('Cấu hình hiện tại của tôi ổn chưa?');
+                void sendQuestion(t('chat.checkNowQuestion'));
               }}
             >
               <Txt kind="small" color={c.accent} style={{ fontWeight: '800', fontSize: 12 }}>
-                Kiểm tra ngay
+                {t('chat.checkNow')}
               </Txt>
             </Pressable>
           </View>
@@ -334,7 +353,7 @@ export function ChatbotPanel({
               }}
             >
               <View style={styles.spread}>
-                <Chip tone="green">{msg.source === 'ai' ? 'AI Server' : 'Trợ giảng cục bộ'}</Chip>
+                <Chip tone="green">{msg.source === 'ai' ? t('chat.aiSource') : t('chat.localSource')}</Chip>
                 {msg.topic ? (
                   <Txt kind="small" color={c.muted} style={{ flexShrink: 1, textAlign: 'right', fontSize: 12 }}>
                     {msg.topic}
@@ -369,7 +388,7 @@ export function ChatbotPanel({
         {busy ? (
           <Card style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10 }}>
             <ActivityIndicator color={c.primary} />
-            <Txt kind="small">Đang trả lời...</Txt>
+            <Txt kind="small">{t('chat.thinking')}</Txt>
           </Card>
         ) : null}
       </ScrollView>
@@ -424,8 +443,8 @@ export function ChatbotPanel({
             }}
           >
             <TextInput
-              accessibilityLabel="Nhập câu hỏi về phần cứng hoặc lắp ráp PC"
-              placeholder="Hỏi về linh kiện, C01–C03, Bài 3/4..."
+              accessibilityLabel={t('chat.inputA11y')}
+              placeholder={t('chat.placeholder')}
               placeholderTextColor={c.muted}
               value={input}
               onChangeText={setInput}
@@ -438,7 +457,7 @@ export function ChatbotPanel({
           </View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Gửi câu hỏi"
+            accessibilityLabel={t('chat.sendA11y')}
             disabled={!input.trim() || busy}
             onPress={() => {
               void sendQuestion();
@@ -457,7 +476,7 @@ export function ChatbotPanel({
           </Pressable>
         </View>
         <Txt kind="caption" color={c.muted} style={{ textAlign: 'center', fontSize: 11 }}>
-          Kết luận từ quy tắc cục bộ · Hoạt động cả khi offline
+          {t('chat.footerNote')}
         </Txt>
       </View>
     </View>
@@ -466,6 +485,7 @@ export function ChatbotPanel({
 
 export function FloatingChatbot() {
   const c = useColors();
+  const { t } = useI18n();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -529,7 +549,7 @@ export function FloatingChatbot() {
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={open ? 'Đóng Trợ giảng AI' : 'Mở Trợ giảng AI'}
+        accessibilityLabel={open ? t('chat.closeLabel') : t('chat.openLabel')}
         onPress={() => setOpen((prev) => !prev)}
         style={({ pressed }) => ({
           position: 'absolute',

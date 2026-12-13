@@ -5,6 +5,7 @@ import { useProgress } from '../../src/data/progress';
 import { assemblyLesson } from '../../src/domain/assembly';
 import { canAssemble, evaluate, resumeStep, stepById, steps, unmet } from '../../src/domain/learning';
 import type { StepId } from '../../src/domain/learning';
+import { useI18n } from '../../src/ui/i18n';
 import { WorkshopScene } from '../../src/ui/LabViewport';
 import { WorkshopStep } from '../../src/ui/WorkshopStep';
 import { ActionRow, Button, Card, Chip, Empty, Heading, Screen, Txt, styles, useColors } from '../../src/ui/kit';
@@ -13,6 +14,7 @@ export default function Assembly() {
   const { id, step } = useLocalSearchParams<{ id: string; step?: string }>();
   const router = useRouter();
   const { state, saveBuild } = useProgress();
+  const { t, stepTitle } = useI18n();
   const build = state.builds.find((item) => item.id === id);
   const [selected, setSelected] = useState<StepId | undefined>(() => {
     const requested = stepById(step)?.id;
@@ -25,14 +27,14 @@ export default function Assembly() {
   if (!build || !canAssemble(build.selection)) {
     const conflicts = build ? evaluate(build.selection).filter((check) => check.status === 'conflict') : [];
     return (
-      <Screen back fallback="/builds" title="Thực hành lắp ráp 3D">
+      <Screen back fallback="/builds" title={t('assembly.title')}>
         <Empty
           icon="wrench-outline"
-          title="Cần kiểm tra tương thích trước"
-          detail="Chọn đủ năm linh kiện và xử lý lỗi socket, RAM hoặc lưu trữ trước khi mở mô phỏng."
+          title={t('assembly.needCheckTitle')}
+          detail={t('assembly.needCheckDetail')}
           action={
             <Button
-              label={build ? 'Sửa cấu hình' : 'Mở danh sách'}
+              label={build ? t('assembly.fixBuild') : t('assembly.openList')}
               onPress={() =>
                 build
                   ? router.replace({ pathname: '/build/[id]', params: { id: build.id } })
@@ -62,15 +64,15 @@ export default function Assembly() {
     <Screen
       back
       fallback="/builds"
-      eyebrow={`BƯỚC ${activeStepNumber}/${steps.length} · ${build.name.toUpperCase()}`}
-      title={visible ? visible.title : 'Hoàn tất lắp ráp'}
+      eyebrow={t('assembly.eyebrow', { step: activeStepNumber, total: steps.length, name: build.name.toUpperCase() })}
+      title={visible ? stepTitle(visible.id) : t('assembly.doneTitle')}
     >
       {/* 7-Segment Horizontal Step Bar + Summary */}
       <Card style={{ gap: 10 }}>
         <View style={styles.spread}>
-          <Chip tone="success">Tương thích 3/3</Chip>
+          <Chip tone="success">{t('assembly.compatChip')}</Chip>
           <Txt kind="mono" color={c.primary}>
-            {`${count}/${steps.length} bước hoàn thành`}
+            {t('assembly.stepsDone', { done: count, total: steps.length })}
           </Txt>
         </View>
         <View
@@ -99,10 +101,12 @@ export default function Assembly() {
       {visible ? (
         missing.length ? (
           <Card>
-            <Chip tone="warn">Đang khóa</Chip>
-            <Txt kind="heading">{visible.title}</Txt>
-            <Txt>{`Hoàn thành trước ${missing.map((stepId) => stepById(stepId)?.title).join(', ')}.`}</Txt>
-            <Button variant="secondary" label="Mở bước tiên quyết" onPress={() => setSelected(missing[0])} />
+            <Chip tone="warn">{t('assembly.lockedChip')}</Chip>
+            <Txt kind="heading">{stepTitle(visible.id)}</Txt>
+            <Txt>
+              {t('assembly.completeFirst', { missing: missing.map((stepId) => stepTitle(stepId)).join(', ') })}
+            </Txt>
+            <Button variant="secondary" label={t('assembly.openPrereq')} onPress={() => setSelected(missing[0])} />
           </Card>
         ) : (
           <WorkshopStep
@@ -117,11 +121,11 @@ export default function Assembly() {
         )
       ) : (
         <Card style={styles.group}>
-          <Heading title="Máy đã lắp xong" action={<Chip tone="success">Hoàn tất</Chip>} />
+          <Heading title={t('assembly.allDoneHeading')} action={<Chip tone="success">{t('assembly.allDoneChip')}</Chip>} />
           <WorkshopScene focus="case" placed={placed} choices={[]} selection={build.selection} onTarget={() => {}} />
-          <Txt kind="muted">Xoay mô hình để xem các linh kiện đã lắp.</Txt>
+          <Txt kind="muted">{t('assembly.rotateHint')}</Txt>
           <Button
-            label="Mở mô hình PC 3D chi tiết & dây (22 cụm)"
+            label={t('assembly.open22Btn')}
             icon="cube-unfolded"
             variant="secondary"
             fullWidth
@@ -131,17 +135,23 @@ export default function Assembly() {
       )}
 
       <View style={styles.stack}>
-        <Heading title="Các bước lắp ráp" />
+        <Heading title={t('assembly.stepsHeading')} />
         {steps.map((item, i) => {
           const finished = build.completed.includes(item.id);
           const blockers = unmet(item, build.completed);
           return (
             <ActionRow
               key={item.id}
-              title={`${i + 1}. ${item.title}`}
+              title={`${i + 1}. ${stepTitle(item.id)}`}
               icon={finished ? 'check-circle-outline' : blockers.length ? 'lock-outline' : 'wrench-outline'}
-              detail={finished ? 'Đã lắp' : blockers.length ? `Sau ${blockers.join(', ')}` : 'Có thể bắt đầu'}
-              trailing={visible?.id === item.id ? <Chip tone="primary">Đang xem</Chip> : undefined}
+              detail={
+                finished
+                  ? t('assembly.installed')
+                  : blockers.length
+                    ? t('assembly.afterSteps', { blockers: blockers.join(', ') })
+                    : t('assembly.available')
+              }
+              trailing={visible?.id === item.id ? <Chip tone="primary">{t('assembly.viewing')}</Chip> : undefined}
               onPress={() => {
                 if (!working) setSelected(item.id);
               }}
@@ -151,7 +161,7 @@ export default function Assembly() {
       </View>
 
       <Button
-        label="Xem cấu hình"
+        label={t('assembly.viewBuildBtn')}
         variant="secondary"
         fullWidth
         icon="layers-outline"

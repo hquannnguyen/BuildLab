@@ -9,15 +9,10 @@ import {
   summarizeBuildAi,
 } from '../domain/learning';
 import type { Conflict, TutorMode } from '../domain/learning';
+import { useI18n } from './i18n';
 import { Button, Card, Chip, Glyph, Txt, styles, useColors } from './kit';
 
 type Answer = { explanation: string; source: 'ai' | 'local'; mode: TutorMode };
-
-const followUps: { mode: TutorMode; label: string }[] = [
-  { mode: 'consequence', label: 'Cố lắp sẽ bị gì?' },
-  { mode: 'board_alt', label: 'Đổi bo mạch nào?' },
-  { mode: 'hint', label: 'Xin gợi ý' },
-];
 
 export function Tutor({ selection, conflict }: { selection: Selection; conflict: Conflict }) {
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -25,6 +20,13 @@ export function Tutor({ selection, conflict }: { selection: Selection; conflict:
   const pending = useRef<AbortController | null>(null);
   const key = selectionKey(selection);
   const c = useColors();
+  const { t, locale } = useI18n();
+
+  const followUps: { mode: TutorMode; label: string }[] = [
+    { mode: 'consequence', label: t('tutor.consequence') },
+    { mode: 'board_alt', label: t('tutor.boardAlt') },
+    { mode: 'hint', label: t('tutor.hint') },
+  ];
 
   useEffect(() => {
     setAnswer(null);
@@ -57,7 +59,7 @@ export function Tutor({ selection, conflict }: { selection: Selection; conflict:
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({ catalogVersion, mode, locale: 'vi', ruleId: conflict.ruleId, selection }),
+        body: JSON.stringify({ catalogVersion, mode, locale, ruleId: conflict.ruleId, selection }),
       });
       if (!response.ok) throw new Error('Tutor unavailable');
       const result = (await response.json()) as Partial<Answer> & { ruleId?: string };
@@ -87,7 +89,7 @@ export function Tutor({ selection, conflict }: { selection: Selection; conflict:
   return (
     <View style={styles.stack}>
       <Button
-        label="Giải thích bằng AI"
+        label={t('tutor.explainAi')}
         icon="creation"
         variant="ghost"
         fullWidth
@@ -120,7 +122,7 @@ export function Tutor({ selection, conflict }: { selection: Selection; conflict:
           >
             <Glyph name="information-outline" size={14} color={c.info} />
             <Txt kind="caption" color={c.info} style={{ fontWeight: '600' }}>
-              {busy === item.mode ? 'Đang hỏi...' : item.label}
+              {busy === item.mode ? t('tutor.asking') : item.label}
             </Txt>
           </Pressable>
         ))}
@@ -131,16 +133,16 @@ export function Tutor({ selection, conflict }: { selection: Selection; conflict:
           <View style={styles.spread}>
             <View style={styles.row}>
               <Glyph name="robot-outline" color={c.info} size={20} />
-              <Chip tone="info">{answer.source === 'ai' ? 'AI Tutor' : 'AI Trợ giảng tại thiết bị'}</Chip>
+              <Chip tone="info">{answer.source === 'ai' ? t('tutor.aiSource') : t('tutor.localSource')}</Chip>
             </View>
             <Txt kind="caption" color={c.muted}>
               {answer.mode === 'consequence'
-                ? 'Rủi ro phần cứng'
+                ? t('tutor.modeConsequence')
                 : answer.mode === 'board_alt'
-                  ? 'Phương án đổi main'
+                  ? t('tutor.modeBoardAlt')
                   : answer.mode === 'hint'
-                    ? 'Gợi ý'
-                    : 'Phân tích chi tiết'}
+                    ? t('tutor.modeHint')
+                    : t('tutor.modeExplain')}
             </Txt>
           </View>
           <Txt kind="small" style={{ color: c.ink, lineHeight: 20 }}>
@@ -164,12 +166,13 @@ export function ConflictCard({
   onReplaceBoard?: (boardId: string) => void;
 }) {
   const c = useColors();
+  const { t } = useI18n();
   const candidates = suggestions(selection, conflict);
   const boardCandidate = boardSuggestions(selection, conflict)[0];
 
   return (
     <Card style={{ borderColor: c.error, borderWidth: 1.5, gap: 12 }}>
-      <Chip tone="error">{`Xung đột ${conflict.ruleId}`}</Chip>
+      <Chip tone="error">{t('tutor.conflictChip', { ruleId: conflict.ruleId })}</Chip>
 
       {/* Side-by-side 2-box comparison */}
       <View style={[styles.row, { alignItems: 'stretch', gap: 8 }]}>
@@ -207,7 +210,7 @@ export function ConflictCard({
             {conflict.board.name}
           </Txt>
           <Txt kind="mono" color={c.primary}>
-            {`hỗ trợ ${conflict.accepted.join('/')}`}
+            {t('tutor.supports', { accepted: conflict.accepted.join('/') })}
           </Txt>
         </View>
       </View>
@@ -221,7 +224,7 @@ export function ConflictCard({
           {candidates.slice(0, 2).map((candidate, idx) => (
             <Button
               key={candidate.id}
-              label={`Thay bằng ${candidate.name}`}
+              label={t('tutor.replaceWith', { name: candidate.name })}
               icon="swap-horizontal"
               variant={idx === 0 ? 'primary' : 'secondary'}
               fullWidth
@@ -235,7 +238,7 @@ export function ConflictCard({
         <Button
           variant="secondary"
           fullWidth
-          label={`Hoặc đổi bo mạch sang ${boardCandidate.name}`}
+          label={t('tutor.switchBoard', { name: boardCandidate.name })}
           onPress={() => onReplaceBoard(boardCandidate.id)}
         />
       )}
@@ -247,6 +250,7 @@ export function ConflictCard({
 
 export function BuildAiAdvisor({ selection }: { selection: Selection }) {
   const c = useColors();
+  const { t, locale } = useI18n();
   const [summary, setSummary] = useState<{ text: string; source: 'ai' | 'local' } | null>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
@@ -278,7 +282,7 @@ export function BuildAiAdvisor({ selection }: { selection: Selection }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({ catalogVersion, locale: 'vi', selection }),
+        body: JSON.stringify({ catalogVersion, locale, selection }),
       });
       if (!res.ok) throw new Error('Tutor review unavailable');
       const data = (await res.json()) as { explanation?: string; source?: 'ai' | 'local' };
@@ -305,18 +309,18 @@ export function BuildAiAdvisor({ selection }: { selection: Selection }) {
         <View style={styles.row}>
           <Glyph name="creation" color={c.info} size={20} />
           <Txt kind="heading" style={{ fontSize: 17 }}>
-            AI đánh giá cấu hình
+            {t('tutor.advisorTitle')}
           </Txt>
         </View>
         {summary ? (
-          <Chip tone="info">{summary.source === 'ai' ? 'AI Tutor' : 'Tại thiết bị'}</Chip>
+          <Chip tone="info">{summary.source === 'ai' ? t('tutor.aiSource') : t('tutor.advisorLocal')}</Chip>
         ) : null}
       </View>
       <Txt kind="small" style={{ color: c.ink, lineHeight: 20 }}>
-        Nhận xét cân bằng hiệu năng, nguồn và khả năng nâng cấp. Chỉ là gợi ý — kết quả kiểm tra tương thích vẫn do quy tắc cục bộ quyết định.
+        {t('tutor.advisorDetail')}
       </Txt>
       <Button
-        label={summary ? 'Phân tích lại cấu hình bằng AI' : 'Phân tích cấu hình bằng AI'}
+        label={summary ? t('tutor.reanalyzeBtn') : t('tutor.analyzeBtn')}
         icon="creation"
         variant="secondary"
         fullWidth

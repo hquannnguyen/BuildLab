@@ -5,6 +5,7 @@ import {
   getPart,
 } from './catalog.ts';
 import type { AnyPart } from './catalog.ts';
+import { categoryLabel, ruleLabel, stepTitle } from './i18n.ts';
 import {
   accuracy,
   canAssemble,
@@ -16,7 +17,7 @@ import {
   steps,
   summarizeBuildAi,
 } from './learning.ts';
-import type { Attempt, Build, Conflict } from './learning.ts';
+import type { Attempt, Build, Conflict, Locale } from './learning.ts';
 import { lesson3Annotations, lesson3AssemblySteps } from './pcLesson3Model.ts';
 import { lesson4Parts } from './pcLesson4Model.ts';
 import { assemblyProcessSteps, theoryModules, theoryQuiz } from './theory.ts';
@@ -38,6 +39,7 @@ export type ChatAction = {
 export type ChatContext = {
   activeBuild?: Build;
   attempts?: readonly Attempt[];
+  locale?: Locale;
 };
 
 export type ChatReply = {
@@ -57,6 +59,19 @@ export const defaultQuickPrompts: readonly string[] = [
   'Tản nước Custom Bài 4 gồm những cụm nào?',
 ];
 
+export const defaultQuickPromptsEn: readonly string[] = [
+  'Is my current PC build compatible?',
+  'Northbridge vs Southbridge differences?',
+  'What happens if CMOS battery dies?',
+  'NVMe M.2 vs 2.5" SATA SSD vs HDD?',
+  'Why install Motherboard before PSU?',
+  'What modules are in Lab 4 Custom Loop?',
+];
+
+export function quickPromptsForLocale(locale: Locale = 'vi'): readonly string[] {
+  return locale === 'en' ? defaultQuickPromptsEn : defaultQuickPrompts;
+}
+
 export function normalizeChatText(value: string): string {
   return value
     .toLocaleLowerCase('vi')
@@ -72,29 +87,50 @@ function hasAny(text: string, terms: readonly string[]): boolean {
   return terms.some((term) => text.includes(term));
 }
 
-function activeBuildAction(build: Build): ChatAction {
+function activeBuildAction(build: Build, locale: Locale = 'vi'): ChatAction {
   if (canAssemble(build.selection)) {
     const next = resumeStep(build.completed);
     return {
-      label: next ? `Lắp tiếp ${next.id}` : 'Mở bàn lắp ráp 3D',
+      label:
+        locale === 'en'
+          ? next
+            ? `Continue ${next.id}`
+            : 'Open 3D Workbench'
+          : next
+            ? `Lắp tiếp ${next.id}`
+            : 'Mở bàn lắp ráp 3D',
       pathname: '/assembly/[id]',
       params: { id: build.id, step: next?.id ?? '' },
     };
   }
   return {
-    label: `Sửa "${build.name}"`,
+    label: locale === 'en' ? `Edit "${build.name}"` : `Sửa "${build.name}"`,
     pathname: '/build/[id]',
     params: { id: build.id },
   };
 }
 
-function replyComparison(q: string): ChatReply | null {
+function replyComparison(q: string, locale: Locale = 'vi'): ChatReply | null {
   if (
     (q.includes('northbridge') || q.includes('cau bac')) &&
     (q.includes('southbridge') || q.includes('cau nam'))
   ) {
     const nb = lesson3Annotations.find((a) => a.id === 'northbridge')!;
     const sb = lesson3Annotations.find((a) => a.id === 'southbridge')!;
+    if (locale === 'en') {
+      return {
+        source: 'local',
+        topic: 'Northbridge vs Southbridge Chipsets',
+        text: [
+          'Differences between the two classic motherboard chipsets (Lab 3 — #8 & #9):',
+          `• Northbridge (#9 · ${nb.english}): High-speed controller directly below the CPU handling RAM & PCIe x16 graphics communication.`,
+          `• Southbridge (#8 · ${sb.english}): I/O controller handling SATA, IDE, USB, audio, CMOS, and slower expansion buses.`,
+          '• Quick identification: Northbridge sits right under the CPU with a large heatsink, while Southbridge sits near the bottom-right corner next to SATA/PCI slots.',
+        ].join('\n'),
+        suggestions: ['What happens if CMOS battery dies?', 'What modules are in Lab 4 Custom Loop?'],
+        actions: [{ label: 'View in Lab 3 (3D)', pathname: '/pc3d', params: { profile: 'lesson3' } }],
+      };
+    }
     return {
       source: 'local',
       topic: 'Chip cầu bắc & Chip cầu nam',
@@ -119,6 +155,23 @@ function replyComparison(q: string): ChatReply | null {
   ) {
     const hdd = lesson3Annotations.find((a) => a.id === 'hdd')!;
     const ssd = lesson3Annotations.find((a) => a.id === 'ssd')!;
+    if (locale === 'en') {
+      return {
+        source: 'local',
+        topic: 'NVMe M.2 vs 2.5" SATA SSD vs 3.5" HDD',
+        text: [
+          'The three storage types in BuildLab differ in physical connector and bus protocol:',
+          '• M.2 NVMe SSD: Compact board plugged straight into an M.2 slot over PCIe lanes. Rule C03 check: SATA-only boards (such as Board Cedar) cannot accept NVMe drives.',
+          `• 2.5" SATA SSD (#14 in Lab 3 · ${ssd.english}): Flash drive using a 7-pin SATA data cable and SATA power connector.`,
+          `• 3.5" SATA HDD (#13 in Lab 3 · ${hdd.english}): Mechanical platter drive suited for high-capacity cold storage.`,
+        ].join('\n'),
+        suggestions: ['What are rules C01, C02, and C03?', 'Is my current PC build compatible?'],
+        actions: [
+          { label: 'Open Lab 3 (17 pins)', pathname: '/pc3d', params: { profile: 'lesson3' } },
+          { label: 'View Storage Theory', pathname: '/theory' },
+        ],
+      };
+    }
     return {
       source: 'local',
       topic: 'Phân biệt NVMe M.2, SSD 2.5" SATA & HDD 3.5"',
@@ -196,6 +249,7 @@ function replyComparison(q: string): ChatReply | null {
 }
 
 function replyActiveBuildOrRules(q: string, context?: ChatContext): ChatReply | null {
+  const locale = context?.locale ?? 'vi';
   const build = context?.activeBuild;
   const asksBuild = hasAny(q, [
     'cau hinh hien tai',
@@ -207,10 +261,27 @@ function replyActiveBuildOrRules(q: string, context?: ChatContext): ChatReply | 
     'build hien tai',
     'can sua gi',
     'tu van cau hinh',
+    'current pc build',
+    'current build',
+    'my pc build',
+    'check my build',
+    'build compatible',
   ]);
 
   if (asksBuild) {
     if (!build) {
+      if (locale === 'en') {
+        return {
+          source: 'local',
+          topic: 'Active Build Check',
+          text: [
+            'You do not have an active PC build selected yet.',
+            'Open "New build" to pick all 5 categories (CPU, Motherboard, RAM, Storage, PSU) or load one of the 5 preset builds, then ask me again for a full check.',
+          ].join('\n'),
+          suggestions: ['What are rules C01, C02, and C03?', 'Why install Motherboard before PSU?'],
+          actions: [{ label: 'Create new build', pathname: '/build/[id]', params: { id: 'new' } }],
+        };
+      }
       return {
         source: 'local',
         topic: 'Kiểm tra cấu hình đang chọn',
@@ -227,6 +298,33 @@ function replyActiveBuildOrRules(q: string, context?: ChatContext): ChatReply | 
     const next = resumeStep(build.completed);
     const checks = evaluate(build.selection);
     const conflicts = checks.filter((c): c is Conflict => c.status === 'conflict');
+
+    if (locale === 'en') {
+      const power = evaluatePowerAdvisory(build.selection);
+      const cpu = getPart(build.selection.cpu);
+      const psu = getPart(build.selection.psu);
+      const conflictLines = conflicts.length
+        ? conflicts.map((c) => `• ${c.ruleId} (${ruleLabel('en', c.ruleId)}): ${c.part.name} (${c.observed}) vs ${c.board.name} (${c.accepted.join('/')})`)
+        : ['• All compatibility rules (C01 Socket, C02 RAM, C03 Storage) pass with 0 conflicts.'];
+      const powerLine = power?.status === 'warn'
+        ? `• Power advisory: ${cpu?.name ?? 'CPU'} has high TDP for ${psu?.name ?? 'this PSU'}; 650W–750W+ recommended.`
+        : '';
+      const stepText = canAssemble(build.selection)
+        ? next
+          ? `• Assembly progress: ${build.completed.length}/${steps.length} steps. Next unlocked step is ${next.id}: ${stepTitle('en', next.id)}.`
+          : `• Assembly progress: Completed all ${steps.length}/${steps.length} guided steps!`
+        : '• Select all 5 parts and resolve any conflicts to unlock 3D assembly.';
+      return {
+        source: 'local',
+        topic: `Build Check "${build.name}"`,
+        text: [...conflictLines, ...(powerLine ? [powerLine] : []), stepText].join('\n'),
+        suggestions: conflicts.length
+          ? ['What are rules C01, C02, and C03?', 'Northbridge vs Southbridge differences?']
+          : ['Why install Motherboard before PSU?', 'What modules are in Lab 4 Custom Loop?'],
+        actions: [activeBuildAction(build, 'en')],
+      };
+    }
+
     const stepText = canAssemble(build.selection)
       ? next
         ? `\n• Tiến độ lắp ráp: ${build.completed.length}/${steps.length} bước. Bước khả dụng tiếp theo là ${next.id}: ${next.title}.`
@@ -240,11 +338,30 @@ function replyActiveBuildOrRules(q: string, context?: ChatContext): ChatReply | 
       suggestions: conflicts.length
         ? ['Cố lắp linh kiện xung đột sẽ bị gì?', 'Quy tắc C01, C02, C03 là gì?']
         : ['Tại sao phải lắp Mainboard trước nguồn PSU?', 'Thứ tự 7 bước lắp ráp chuẩn là gì?'],
-      actions: [activeBuildAction(build)],
+      actions: [activeBuildAction(build, 'vi')],
     };
   }
 
-  if (hasAny(q, ['c01', 'c02', 'c03', 'quy tac tuong thich', 'xung dot', 'tuong thich'])) {
+  if (hasAny(q, ['c01', 'c02', 'c03', 'quy tac tuong thich', 'xung dot', 'tuong thich', 'rules', 'compatibility'])) {
+    if (locale === 'en') {
+      return {
+        source: 'local',
+        topic: '3 Compatibility Rules & PSU Advisory',
+        text: [
+          'BuildLab validates builds using 3 core compatibility rules and 1 PSU wattage advisory:',
+          `• C01 (${ruleLabel('en', 'C01')}): CPU socket must exactly match Motherboard socket (LGA1700, AM4, or AM5).`,
+          `• C02 (${ruleLabel('en', 'C02')}): RAM type (DDR4 or DDR5) must be supported by the Motherboard.`,
+          `• C03 (${ruleLabel('en', 'C03')}): Storage interface (NVMe or SATA) must match an available port/slot on the Motherboard.`,
+          '• PSU Advisory: High-TDP CPUs (>= 120W, e.g. Core i7-13700K) paired with < 650W PSUs trigger a 650W–750W+ upgrade recommendation.',
+        ].join('\n'),
+        suggestions: ['Is my current PC build compatible?', 'NVMe M.2 vs 2.5" SATA SSD vs HDD?'],
+        actions: [
+          build
+            ? activeBuildAction(build, 'en')
+            : { label: 'Try fixing a faulty build', pathname: '/build/[id]', params: { id: 'new', example: 'memory' } },
+        ],
+      };
+    }
     return {
       source: 'local',
       topic: '3 Quy tắc kiểm tra tương thích & PSU',
@@ -283,6 +400,7 @@ function replyActiveBuildOrRules(q: string, context?: ChatContext): ChatReply | 
 }
 
 function replyAssemblyOrder(q: string, context?: ChatContext): ChatReply | null {
+  const locale = context?.locale ?? 'vi';
   const stepMatch = q.match(/\bs0([1-7])\b/);
   if (stepMatch) {
     const step = stepById(`S0${stepMatch[1]}`);
@@ -326,8 +444,32 @@ function replyAssemblyOrder(q: string, context?: ChatContext): ChatReply | null 
       '7 buoc',
       'cac buoc lap',
       'quy trinh lap',
+      'motherboard before psu',
+      'assembly order',
+      '7 steps',
+      'prerequisite',
+      'step order',
     ])
   ) {
+    if (locale === 'en') {
+      const list = steps.map((s) => {
+        const req = s.requires.length ? `requires ${s.requires.join(', ')}` : 'unlocked from start';
+        return `• ${s.id}: ${stepTitle('en', s.id)} (${req})`;
+      });
+      return {
+        source: 'local',
+        topic: '7-Step Prerequisite Order (S01–S07)',
+        text: [
+          'BuildLab enforces a prerequisite DAG so parts do not block clearances or damage pins:',
+          ...list,
+          'Example: S04 (Mount CPU Cooler) stays locked until S02 (Seat CPU) is done; S06 (Mount PSU) unlocks only after S03, S04, and S05 finish so PSU cable bundles do not get in the way.',
+        ].join('\n'),
+        suggestions: ['Is my current PC build compatible?', 'What happens if CMOS battery dies?'],
+        actions: [
+          context?.activeBuild ? activeBuildAction(context.activeBuild, 'en') : { label: 'Open Theory & Flow', pathname: '/theory' },
+        ],
+      };
+    }
     const list = steps.map((s) => {
       const req = s.requires.length ? `yêu cầu ${s.requires.join(', ')}` : 'mở sẵn từ đầu';
       return `• ${s.id}: ${s.title} (${req})`;
@@ -380,9 +522,9 @@ const lesson3Synonyms: Record<string, readonly string[]> = {
   psu: ['bo nguon', 'psu', 'power supply'],
 };
 
-function findBestAnnotatedPart(q: string): ChatReply | null {
-  // Check Lesson 4 first if explicitly custom water-cooling / RTX 2080 Ti / glass panels / Bai 4
-  if (hasAny(q, ['bai 4', 'tan nuoc custom', 'custom loop', 'rtx 2080', '2080 ti', 'tam kinh', 'radiator', 'ket nuoc', 'ong cung', 'dream'])) {
+function findBestAnnotatedPart(q: string, locale: Locale = 'vi'): ChatReply | null {
+  // Check Lesson 4 first if explicitly custom water-cooling / RTX 2080 Ti / glass panels / Bai 4 / Lab 4
+  if (hasAny(q, ['bai 4', 'lab 4', 'tan nuoc custom', 'custom loop', 'watercooling', 'rtx 2080', '2080 ti', 'tam kinh', 'radiator', 'ket nuoc', 'ong cung', 'dream'])) {
     let bestL4 = lesson4Parts[0];
     let bestScore = 0;
     for (const part of lesson4Parts) {
@@ -400,8 +542,22 @@ function findBestAnnotatedPart(q: string): ChatReply | null {
       }
     }
 
-    if (bestScore >= 4 || q.includes('bai 4')) {
-      if (q.includes('bai 4') && bestScore < 6) {
+    if (bestScore >= 4 || q.includes('bai 4') || q.includes('lab 4')) {
+      if ((q.includes('bai 4') || q.includes('lab 4')) && bestScore < 6) {
+        if (locale === 'en') {
+          const list = lesson4Parts.map((p) => `${p.stt}. ${p.english}`).join(' · ');
+          return {
+            source: 'local',
+            topic: 'Lab 4: Custom Water-Cooled Gaming PC (12 Modules)',
+            text: [
+              'Lab 4 uses the dream-computer-setup.glb 3D model with 12 assembly modules:',
+              list,
+              'Switch to "12-Step Practice" to drag modules onto (+) targets, inspect spinning RTX 2080 Ti fans, and tap pins #1–#12 for real reference photos.',
+            ].join('\n'),
+            suggestions: ['Northbridge vs Southbridge differences?', 'Is my current PC build compatible?'],
+            actions: [{ label: 'Open Lab 4 (3D)', pathname: '/pc3d', params: { profile: 'lesson4' } }],
+          };
+        }
         const list = lesson4Parts.map((p) => `${p.stt}. ${p.vietnamese}`).join(' · ');
         return {
           source: 'local',
@@ -413,6 +569,19 @@ function findBestAnnotatedPart(q: string): ChatReply | null {
           ].join('\n'),
           suggestions: ['Tản nước Custom hoạt động thế nào?', 'Lưu ý khi lắp bộ 3 tấm kính cường lực?'],
           actions: [{ label: 'Mở Bài 4 (3D)', pathname: '/pc3d', params: { profile: 'lesson4' } }],
+        };
+      }
+      if (locale === 'en') {
+        return {
+          source: 'local',
+          topic: `Lab 4 · #${bestL4.stt}: ${bestL4.english}`,
+          text: [
+            `${bestL4.english} (${bestL4.short}):`,
+            `• ${bestL4.summary}`,
+            `• Mounting: ${bestL4.howTo}`,
+          ].join('\n'),
+          suggestions: ['What modules are in Lab 4 Custom Loop?', 'Is my current PC build compatible?'],
+          actions: [{ label: 'View in Lab 4 (3D)', pathname: '/pc3d', params: { profile: 'lesson4' } }],
         };
       }
       return {
@@ -449,6 +618,20 @@ function findBestAnnotatedPart(q: string): ChatReply | null {
   }
 
   if (bestL3Score >= 5) {
+    if (locale === 'en') {
+      return {
+        source: 'local',
+        topic: `Lab 3 · #${bestL3.stt}: ${bestL3.english}`,
+        text: [
+          `${bestL3.english} (#${bestL3.stt}/17 in Lab 3 — ${bestL3.vietnamese}):`,
+          bestL3.id === 'cmos_battery'
+            ? '• A 3V CR2032 coin battery powering CMOS memory & RTC clock when unplugged; if it dies or is removed, BIOS resets to factory defaults and system time resets.'
+            : `• ${bestL3.summary}`,
+        ].join('\n'),
+        suggestions: ['Northbridge vs Southbridge differences?', 'What modules are in Lab 4 Custom Loop?'],
+        actions: [{ label: 'Open Lab 3 (17 pins)', pathname: '/pc3d', params: { profile: 'lesson3' } }],
+      };
+    }
     return {
       source: 'local',
       topic: `Bài 3 · #${bestL3.stt}: ${bestL3.vietnamese}`,
@@ -466,7 +649,7 @@ function findBestAnnotatedPart(q: string): ChatReply | null {
   return null;
 }
 
-function replyCatalogPart(q: string): ChatReply | null {
+function replyCatalogPart(q: string, locale: Locale = 'vi'): ChatReply | null {
   let bestPart: AnyPart | null = null;
   let bestScore = 0;
   for (const part of allCatalogParts) {
@@ -485,6 +668,18 @@ function replyCatalogPart(q: string): ChatReply | null {
   if (!bestPart || bestScore < 4) return null;
 
   const specLines = catalogSpecs(bestPart).map((s) => `${s.label}: ${s.value}`).join(' · ');
+  if (locale === 'en') {
+    return {
+      source: 'local',
+      topic: `${bestPart.name} Specs`,
+      text: [
+        `${bestPart.name} (${categoryLabel('en', bestPart.category)}):`,
+        `• Key specs: ${specLines}`,
+      ].join('\n'),
+      suggestions: ['Is my current PC build compatible?', 'What are rules C01, C02, and C03?'],
+      actions: [{ label: `Inspect ${bestPart.name} in 3D`, pathname: '/part/[id]', params: { id: bestPart.id } }],
+    };
+  }
   return {
     source: 'local',
     topic: `Thông số ${bestPart.name}`,
@@ -556,8 +751,18 @@ function replyTheoryTopic(q: string): ChatReply | null {
 }
 
 export function answerChatOffline(question: string, context?: ChatContext): ChatReply {
+  const locale: Locale = context?.locale ?? 'vi';
   const q = normalizeChatText(question);
   if (!q) {
+    if (locale === 'en') {
+      return {
+        source: 'local',
+        topic: 'BuildLab Assistant',
+        text: 'Ask a question about PC hardware, compatibility rules C01–C03, assembly order, or tap one of the quick suggestions below.',
+        suggestions: [...defaultQuickPromptsEn.slice(0, 4)],
+        actions: [],
+      };
+    }
     return {
       source: 'local',
       topic: 'Trợ giảng BuildLab',
@@ -567,8 +772,25 @@ export function answerChatOffline(question: string, context?: ChatContext): Chat
     };
   }
 
-  if (hasAny(q, ['xin chao', 'chao ban', 'hello', 'hey', 'cam on', 'thank'])) {
+  if (hasAny(q, ['xin chao', 'chao ban', 'hello', 'hey', 'cam on', 'thank']) || q === 'hi') {
     const score = context?.attempts ? accuracy(context.attempts) : null;
+    if (locale === 'en') {
+      const scoreLine = score && score.total > 0
+        ? `\n• Practice score: ${score.correct}/${score.total} correct on first attempt (${score.percentage}%).`
+        : '';
+      return {
+        source: 'local',
+        topic: 'Hello from BuildLab Assistant',
+        text: [
+          'Hi! I am the BuildLab Assistant — running 100% offline on your device to help with:',
+          '• Checking your active PC build (C01 Socket, C02 RAM, C03 Storage & PSU wattage advisory).',
+          '• Exploring 17 PC components in Lab 3 (Northbridge, Southbridge, CMOS battery, IDE/SATA, Rear I/O...) and 12 custom liquid-cooling modules in Lab 4.',
+          '• 7-step guided assembly prerequisites (S01–S07) and MSI motherboard header guides.' + scoreLine,
+        ].join('\n'),
+        suggestions: [...defaultQuickPromptsEn.slice(0, 4)],
+        actions: context?.activeBuild ? [activeBuildAction(context.activeBuild, 'en')] : [],
+      };
+    }
     const scoreLine = score && score.total > 0
       ? `\n• Tiến độ luyện tập của bạn: Đúng lần đầu ${score.correct}/${score.total} bài (${score.percentage}%).`
       : '';
@@ -582,35 +804,53 @@ export function answerChatOffline(question: string, context?: ChatContext): Chat
         '• Điều kiện tiên quyết 7 bước lắp ráp (S01–S07) và sơ đồ chân bo mạch MSI.' + scoreLine,
       ].join('\n'),
       suggestions: [...defaultQuickPrompts.slice(0, 4)],
-      actions: context?.activeBuild ? [activeBuildAction(context.activeBuild)] : [],
+      actions: context?.activeBuild ? [activeBuildAction(context.activeBuild, 'vi')] : [],
     };
   }
 
   return (
-    replyComparison(q) ??
+    replyComparison(q, locale) ??
     replyActiveBuildOrRules(q, context) ??
     replyAssemblyOrder(q, context) ??
-    replyLesson3Or4Part(q) ??
-    replyCatalogPart(q) ??
-    replyTheoryTopic(q) ?? {
-      source: 'local',
-      topic: 'Gợi ý chủ đề giải đáp',
-      text: [
-        `Tôi chưa tìm thấy thông tin khớp rõ ràng cho "${question.trim()}" trong dữ liệu phần cứng hiện tại.`,
-        'Bạn thử hỏi cụ thể hơn theo một trong các chủ đề sau:',
-        '• Kiểm tra cấu hình hiện tại, xung đột C01/C02/C03 hoặc chọn công suất PSU.',
-        '• Giải thích linh kiện Bài 3 (VD: Pin CMOS, Cổng IDE, Northbridge, Southbridge, Rear I/O, HDD/SSD) hoặc Tản nước Custom Bài 4.',
-        '• Thứ tự lắp ráp S01–S07, chân cắm JFP1, DIMMA2 hoặc quy tắc Quizz/Luyện tập.',
-      ].join('\n'),
-      suggestions: [...defaultQuickPrompts.slice(0, 4)],
-      actions: [
-        { label: 'Tra danh mục linh kiện', pathname: '/catalog' },
-        { label: 'Mở Bài 3 (17 chú thích)', pathname: '/pc3d', params: { profile: 'lesson3' } },
-      ],
-    }
+    replyLesson3Or4Part(q, locale) ??
+    replyCatalogPart(q, locale) ??
+    replyTheoryTopic(q) ??
+    (locale === 'en'
+      ? {
+          source: 'local',
+          topic: 'Suggested Topics',
+          text: [
+            `I could not find an exact hardware match for "${question.trim()}" in the local dataset.`,
+            'Try asking specifically about:',
+            '• Checking your current PC build, C01/C02/C03 conflicts, or PSU wattage.',
+            '• Lab 3 components (CMOS battery, IDE port, Northbridge, Southbridge, Rear I/O, HDD/SSD) or Lab 4 Custom Water Cooling.',
+            '• 7-step prerequisite order (S01–S07), NVMe vs SATA vs HDD, or JFP1/DIMMA2.',
+          ].join('\n'),
+          suggestions: [...defaultQuickPromptsEn.slice(0, 4)],
+          actions: [
+            { label: 'Browse Parts Catalog', pathname: '/catalog' },
+            { label: 'Open Lab 3 (17 pins)', pathname: '/pc3d', params: { profile: 'lesson3' } },
+          ],
+        }
+      : {
+          source: 'local',
+          topic: 'Gợi ý chủ đề giải đáp',
+          text: [
+            `Tôi chưa tìm thấy thông tin khớp rõ ràng cho "${question.trim()}" trong dữ liệu phần cứng hiện tại.`,
+            'Bạn thử hỏi cụ thể hơn theo một trong các chủ đề sau:',
+            '• Kiểm tra cấu hình hiện tại, xung đột C01/C02/C03 hoặc chọn công suất PSU.',
+            '• Giải thích linh kiện Bài 3 (VD: Pin CMOS, Cổng IDE, Northbridge, Southbridge, Rear I/O, HDD/SSD) hoặc Tản nước Custom Bài 4.',
+            '• Thứ tự lắp ráp S01–S07, chân cắm JFP1, DIMMA2 hoặc quy tắc Quizz/Luyện tập.',
+          ].join('\n'),
+          suggestions: [...defaultQuickPrompts.slice(0, 4)],
+          actions: [
+            { label: 'Tra danh mục linh kiện', pathname: '/catalog' },
+            { label: 'Mở Bài 3 (17 chú thích)', pathname: '/pc3d', params: { profile: 'lesson3' } },
+          ],
+        })
   );
 }
 
-function replyLesson3Or4Part(q: string): ChatReply | null {
-  return findBestAnnotatedPart(q);
+function replyLesson3Or4Part(q: string, locale: Locale = 'vi'): ChatReply | null {
+  return findBestAnnotatedPart(q, locale);
 }

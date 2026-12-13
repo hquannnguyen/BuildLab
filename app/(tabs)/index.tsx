@@ -4,10 +4,10 @@ import { useProgress } from '../../src/data/progress';
 import { allCatalogParts } from '../../src/domain/catalog';
 import { accuracy, canAssemble, resumeStep, scenarios, steps } from '../../src/domain/learning';
 import { theoryModules } from '../../src/domain/theory';
+import { useI18n } from '../../src/ui/i18n';
 import {
   ActionRow,
   Button,
-  Card,
   Chip,
   Glyph,
   Heading,
@@ -23,6 +23,7 @@ import type { IconName } from '../../src/ui/kit';
 export default function Home() {
   const router = useRouter();
   const { state } = useProgress();
+  const { t, stepTitle } = useI18n();
   const c = useColors();
   const { width } = useWindowDimensions();
 
@@ -42,32 +43,32 @@ export default function Home() {
     onPress: () => void;
   }[] = [
     {
-      title: 'Tạo cấu hình',
-      detail: 'Chọn 5 linh kiện',
+      title: t('home.quickCreateTitle'),
+      detail: t('home.quickCreateDetail'),
       icon: 'plus',
       tintBg: c.primarySoft,
       tintColor: c.primary,
       onPress: () => router.push({ pathname: '/build/[id]', params: { id: 'new' } }),
     },
     {
-      title: 'Tra linh kiện',
-      detail: `${allCatalogParts.length} linh kiện mẫu`,
+      title: t('home.quickCatalogTitle'),
+      detail: t('home.quickCatalogDetail', { count: allCatalogParts.length }),
       icon: 'cpu-64-bit',
       tintBg: c.primarySoft,
       tintColor: c.primary,
       onPress: () => router.push('/catalog'),
     },
     {
-      title: 'Luyện tìm lỗi',
-      detail: `${scenarios.length} tình huống lỗi`,
+      title: t('home.quickPracticeTitle'),
+      detail: t('home.quickPracticeDetail', { count: scenarios.length }),
       icon: 'target',
       tintBg: c.accentSoft,
       tintColor: c.accent,
       onPress: () => router.push('/practice'),
     },
     {
-      title: 'Lắp ráp 3D',
-      detail: '4 bài · 22 bộ phận',
+      title: t('home.quick3dTitle'),
+      detail: t('home.quick3dDetail'),
       icon: 'cube-outline',
       tintBg: c.primarySoft,
       tintColor: c.primary,
@@ -83,22 +84,22 @@ export default function Home() {
     onPress: () => void;
   }[] = [
     {
-      value: `${theoryModules.length} bài`,
-      label: 'Lý thuyết',
+      value: t('home.statTheoryValue', { count: theoryModules.length }),
+      label: t('home.statTheory'),
       icon: 'book-open-variant-outline',
       color: c.primary,
       onPress: () => router.push('/theory'),
     },
     {
       value: score.percentage === null ? '0%' : `${score.percentage}%`,
-      label: 'Đúng lần đầu',
+      label: t('home.statAccuracy'),
       icon: 'trophy-outline',
       color: c.accent,
       onPress: () => router.push('/practice'),
     },
     {
       value: String(state.builds.length),
-      label: 'Cấu hình đã lưu',
+      label: t('home.statSaved'),
       icon: 'layers-outline',
       color: c.info,
       onPress: () => router.push('/builds'),
@@ -133,14 +134,14 @@ export default function Home() {
           </View>
           <View>
             <Txt kind="small" color={c.muted}>
-              Chào mừng trở lại
+              {t('home.welcome')}
             </Txt>
             <Txt kind="title" style={{ fontSize: 21, lineHeight: 26 }}>
               BuildLab
             </Txt>
           </View>
         </View>
-        <IconButton icon="cog-outline" label="Cài đặt" onPress={() => router.push('/settings')} />
+        <IconButton icon="cog-outline" label={t('settings.title')} onPress={() => router.push('/settings')} />
       </View>
 
       {/* Hero Continue Card */}
@@ -171,17 +172,17 @@ export default function Home() {
           <>
             <View style={{ gap: 8, paddingRight: width < 400 ? 110 : 140 }}>
               <Txt kind="caption" color={c.heroText} style={{ textTransform: 'uppercase', letterSpacing: 0.7 }}>
-                ĐANG LÀM DỞ
+                {t('home.inProgress')}
               </Txt>
               <Txt kind="title" color={c.onHero} style={{ fontSize: 22, lineHeight: 28 }}>
                 {active.name}
               </Txt>
               <View style={styles.wrap}>
                 <Chip tone="primary" icon="creation">
-                  {`Bước ${Math.min(completedCount + 1, steps.length)}/${steps.length}`}
+                  {t('home.stepBadge', { current: Math.min(completedCount + 1, steps.length), total: steps.length })}
                 </Chip>
                 <Chip tone={activeReady ? 'success' : 'warn'}>
-                  {activeReady ? 'Sẵn sàng lắp' : 'Cần kiểm tra'}
+                  {activeReady ? t('home.readyToBuild') : t('home.needsCheck')}
                 </Chip>
               </View>
             </View>
@@ -191,9 +192,9 @@ export default function Home() {
                 <Txt kind="small" color={c.heroText} style={{ flexShrink: 1 }}>
                   {activeReady
                     ? step
-                      ? `Tiếp theo: ${step.id} · ${step.title}`
-                      : 'Đã hoàn thành hướng dẫn 7 bước'
-                    : 'Hoàn thiện cấu hình để mở bàn lắp ráp'}
+                      ? t('home.nextStep', { id: step.id, title: stepTitle(step.id) })
+                      : t('home.completedAllSteps')
+                    : t('home.finishConfigPrompt')}
                 </Txt>
                 <Txt kind="mono" color={c.onHero}>
                   {`${pct}%`}
@@ -206,7 +207,7 @@ export default function Home() {
               variant="accent"
               fullWidth
               icon="arrow-right"
-              label={activeReady ? 'Tiếp tục lắp ráp' : 'Mở cấu hình'}
+              label={activeReady ? t('home.continueAssembly') : t('home.openBuild')}
               onPress={() =>
                 activeReady
                   ? router.push({ pathname: '/assembly/[id]', params: { id: active.id, step: step?.id ?? '' } })
@@ -218,13 +219,13 @@ export default function Home() {
           <>
             <View style={{ gap: 8, paddingRight: width < 400 ? 100 : 140 }}>
               <Txt kind="caption" color={c.heroText} style={{ textTransform: 'uppercase', letterSpacing: 0.7 }}>
-                BẮT ĐẦU HỌC
+                {t('home.getStarted')}
               </Txt>
               <Txt kind="display" color={c.onHero} style={{ fontSize: 26, lineHeight: 32 }}>
-                Tự lắp chiếc PC đầu tiên
+                {t('home.heroTitle')}
               </Txt>
               <Txt kind="small" color={c.heroText}>
-                Chọn 5 linh kiện, kiểm tra tương thích và thực hành lắp ráp 3D.
+                {t('home.heroSubtitle')}
               </Txt>
             </View>
 
@@ -232,7 +233,7 @@ export default function Home() {
               variant="accent"
               fullWidth
               icon="plus"
-              label="Tạo cấu hình"
+              label={t('home.createBuild')}
               onPress={() => router.push({ pathname: '/build/[id]', params: { id: 'new' } })}
             />
           </>
@@ -241,7 +242,7 @@ export default function Home() {
 
       {/* Quick Actions 2x2 Grid */}
       <View style={styles.stack}>
-        <Heading title="Bắt đầu nhanh" />
+        <Heading title={t('home.quickStart')} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {quickItems.map((item) => (
             <Pressable
@@ -288,7 +289,7 @@ export default function Home() {
 
       {/* Progress Row */}
       <View style={styles.stack}>
-        <Heading title="Tiến độ của bạn" />
+        <Heading title={t('home.yourProgress')} />
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {statItems.map((stat) => (
             <Pressable
@@ -322,35 +323,35 @@ export default function Home() {
       {/* Learning Roadmap */}
       <View style={styles.stack}>
         <Heading
-          title="Học & thực hành"
+          title={t('home.learnPractice')}
           action={
             <Pressable onPress={() => router.push('/learn')} accessibilityRole="link">
               <Txt kind="small" color={c.primary} style={{ fontWeight: '700', paddingVertical: 6 }}>
-                Xem tất cả ›
+                {t('home.viewAll')}
               </Txt>
             </Pressable>
           }
         />
         <ActionRow
           icon="book-open-variant-outline"
-          title="Lý thuyết, sơ đồ & Quizz"
-          detail="7 bài học · sơ đồ 4 giai đoạn · Quizz 10 câu"
-          trailing={<Chip tone="primary">{`${theoryModules.length} bài · 10 quizz`}</Chip>}
+          title={t('home.cardTheoryTitle')}
+          detail={t('home.cardTheoryDetail')}
+          trailing={<Chip tone="primary">{t('home.cardTheoryChip', { count: theoryModules.length })}</Chip>}
           onPress={() => router.push('/theory')}
         />
         <ActionRow
           accent
           icon="play-circle-outline"
-          title="Mô hình Desktop PC 3D"
-          detail="4 bài · 3 chế độ · 22 bộ phận & GLB"
-          trailing={<Chip tone="info">4 bài 3D</Chip>}
+          title={t('home.card3dTitle')}
+          detail={t('home.card3dDetail')}
+          trailing={<Chip tone="info">{t('home.card3dChip')}</Chip>}
           onPress={() => router.push('/pc3d')}
         />
         <ActionRow
           icon="cube-scan"
-          title="Khám phá bo mạch 3D"
-          detail="Tìm socket CPU · Tìm khe RAM"
-          trailing={<Chip tone="neutral">Tương tác 3D</Chip>}
+          title={t('home.cardBoardTitle')}
+          detail={t('home.cardBoardDetail')}
+          trailing={<Chip tone="neutral">{t('home.cardBoardChip')}</Chip>}
           onPress={() => router.push('/board')}
         />
       </View>

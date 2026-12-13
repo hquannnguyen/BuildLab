@@ -2,11 +2,13 @@ import { useRouter } from 'expo-router';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChatbotPanel } from '../src/ui/FloatingChatbot';
+import { useI18n } from '../src/ui/i18n';
 import { IconButton, Txt, styles, useColors } from '../src/ui/kit';
 
 export default function ChatbotScreen() {
   const c = useColors();
   const router = useRouter();
+  const { t } = useI18n();
 
   return (
     <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: c.bg }}>
@@ -18,11 +20,11 @@ export default function ChatbotScreen() {
           <View style={styles.header}>
             <IconButton
               icon="arrow-left"
-              label="Quay lại"
+              label={t('common.back')}
               onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
             />
             <View style={styles.flex}>
-              <Txt kind="heading">Trợ giảng Hỏi–Đáp AI</Txt>
+              <Txt kind="heading">{t('chat.screenTitle')}</Txt>
             </View>
           </View>
         </View>

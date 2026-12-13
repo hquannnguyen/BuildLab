@@ -2,18 +2,44 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Image, Linking, Pressable, View } from 'react-native';
 import { useProgress } from '../../src/data/progress';
-import { catalogCategoryInfo, catalogSpecs, getCatalogPart, isCategory } from '../../src/domain/catalog';
+import { catalogSpecs, getCatalogPart, isCategory } from '../../src/domain/catalog';
 import { evaluate } from '../../src/domain/learning';
+import { useI18n } from '../../src/ui/i18n';
 import { Button, Card, Chip, Empty, Glyph, Screen, Txt, styles, useColors } from '../../src/ui/kit';
 import { Part3DViewer } from '../../src/ui/Part3DViewer';
 import { getPhoto, partPhoto } from '../../src/ui/partMedia';
 
 const ruleSpecLabels = new Set(['Socket', 'RAM hỗ trợ', 'Lưu trữ', 'Thế hệ', 'Giao tiếp']);
 
+const enSpecLabels: Record<string, string> = {
+  Socket: 'Socket',
+  'Số nhân mẫu': 'Sample cores',
+  'TDP tham chiếu': 'Reference TDP',
+  'RAM hỗ trợ': 'Supported RAM',
+  'Lưu trữ': 'Storage interface',
+  'Thế hệ': 'Generation',
+  'Dung lượng': 'Capacity',
+  'Giao tiếp': 'Interface',
+  'Dạng ổ': 'Form factor',
+  'Công suất': 'Wattage',
+  'Loại tản': 'Cooler type',
+  'Socket hỗ trợ': 'Supported sockets',
+  'Chân cắm': 'Header',
+  'Công suất tản': 'Cooling rating',
+  'Khe cắm': 'Slot',
+  VRAM: 'VRAM',
+  'Nguồn phụ': 'Power pin',
+  'Chuẩn hỗ trợ': 'Form factor support',
+  'Thông số lắp đặt': 'Mounting specs',
+  'Chuẩn đầu cắm': 'Connector type',
+  'Vị trí cắm': 'Target header',
+};
+
 export default function PartDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { state } = useProgress();
+  const { t, isEn, categoryLabel, categoryShort } = useI18n();
   const part = getCatalogPart(id);
   const c = useColors();
   const [show3D, setShow3D] = useState(false);
@@ -24,14 +50,14 @@ export default function PartDetails() {
   let compatChip: { tone: 'success' | 'error'; label: string } | null = null;
   if (part && activeBuild && isCategory(part.category)) {
     if (activeBuild.selection[part.category] === part.id) {
-      compatChip = { tone: 'success', label: 'Đang dùng trong build' };
+      compatChip = { tone: 'success', label: t('part.inBuildChip') };
     } else if (part.category !== 'psu' && activeBuild.selection.board) {
       const check = evaluate({ ...activeBuild.selection, [part.category]: part.id }).find(
         (entry) => entry.status === 'conflict' && entry.part.id === part.id,
       );
       compatChip = check
-        ? { tone: 'error', label: 'Xung đột build hiện tại' }
-        : { tone: 'success', label: 'Tương thích build' };
+        ? { tone: 'error', label: t('part.conflictChip') }
+        : { tone: 'success', label: t('part.compatChip') };
     }
   }
 
@@ -39,8 +65,8 @@ export default function PartDetails() {
     <Screen
       back
       fallback="/catalog"
-      eyebrow={part ? catalogCategoryInfo[part.category].label.toUpperCase() : undefined}
-      title={part?.name ?? 'Linh kiện'}
+      eyebrow={part ? categoryLabel(part.category).toUpperCase() : undefined}
+      title={part?.name ?? t('part.fallbackTitle')}
     >
       {part && photo ? (
         <>
@@ -52,7 +78,7 @@ export default function PartDetails() {
               style={{ width: '100%', height: 210, backgroundColor: c.soft, borderRadius: 14 }}
             />
             <View style={styles.wrap}>
-              <Chip tone="primary">{catalogCategoryInfo[part.category].short}</Chip>
+              <Chip tone="primary">{categoryShort(part.category)}</Chip>
               {compatChip ? <Chip tone={compatChip.tone}>{compatChip.label}</Chip> : null}
             </View>
             <Txt kind="title">{part.name}</Txt>
@@ -80,6 +106,7 @@ export default function PartDetails() {
           <Card style={{ padding: 0, overflow: 'hidden' }}>
             {catalogSpecs(part).map((item, idx, arr) => {
               const checked = ruleSpecLabels.has(item.label);
+              const label = isEn ? enSpecLabels[item.label] ?? item.label : item.label;
               return (
                 <View
                   key={item.label}
@@ -94,7 +121,7 @@ export default function PartDetails() {
                   ]}
                 >
                   <View style={styles.row}>
-                    <Txt kind="muted">{item.label}</Txt>
+                    <Txt kind="muted">{label}</Txt>
                     {checked ? <Glyph name="check-circle-outline" size={16} color={c.primary} /> : null}
                   </View>
                   <Txt kind="mono" color={c.ink}>
@@ -117,17 +144,17 @@ export default function PartDetails() {
           >
             <Glyph name="information-outline" color={c.info} size={20} />
             <Txt kind="small" color={c.ink} style={{ flex: 1 }}>
-              Thông số có dấu ✓ được dùng trong 3 quy tắc kiểm tra tương thích.
+              {t('part.specBanner')}
             </Txt>
           </View>
 
           {show3D ? (
             <Card>
               <View style={styles.spread}>
-                <Chip tone="primary">Mô hình 3D xoay 360°</Chip>
+                <Chip tone="primary">{t('part.model3dChip')}</Chip>
                 <Pressable onPress={() => setShow3D(false)}>
                   <Txt kind="small" color={c.primary} style={{ fontWeight: '700' }}>
-                    Thu gọn
+                    {t('common.collapse')}
                   </Txt>
                 </Pressable>
               </View>
@@ -137,7 +164,7 @@ export default function PartDetails() {
 
           {part.category === 'board' && part.socket === 'LGA1700' && (
             <Card>
-              <Txt kind="heading">Chi tiết socket LGA1700</Txt>
+              <Txt kind="heading">{t('part.lga1700Title')}</Txt>
               <Image
                 source={getPhoto('socket').source}
                 accessibilityLabel={getPhoto('socket').label}
@@ -162,14 +189,14 @@ export default function PartDetails() {
               secondary
               fullWidth
               icon="cube-outline"
-              label={show3D ? 'Ẩn mô hình 3D' : 'Xem mô hình 3D'}
+              label={show3D ? t('part.hide3d') : t('part.view3d')}
               onPress={() => setShow3D((v) => !v)}
             />
             {isCategory(part.category) ? (
               <Button
                 fullWidth
                 icon="plus"
-                label="Chọn cho cấu hình"
+                label={t('part.selectForBuild')}
                 onPress={() =>
                   router.push(
                     activeBuild
@@ -183,8 +210,8 @@ export default function PartDetails() {
         </>
       ) : (
         <Empty
-          title="Không tìm thấy linh kiện"
-          detail="Mở lại danh mục để chọn linh kiện."
+          title={t('part.notFoundTitle')}
+          detail={t('part.notFoundDetail')}
           icon="cpu-64-bit"
         />
       )}

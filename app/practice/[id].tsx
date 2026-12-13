@@ -2,26 +2,29 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useProgress } from '../../src/data/progress';
-import { categories, categoryInfo, getPart } from '../../src/domain/catalog';
+import { categories, getPart } from '../../src/domain/catalog';
 import { accuracy, evaluate, grade, localExplanation, scenarios } from '../../src/domain/learning';
+import { useI18n } from '../../src/ui/i18n';
 import { Button, Card, Chip, Empty, ErrorText, Heading, PartTile, Screen, Txt, styles, useColors } from '../../src/ui/kit';
 import { Tutor } from '../../src/ui/Tutor';
 
 export default function PracticeQuestion() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { t } = useI18n();
   const idx = scenarios.findIndex((item) => item.id === id);
   const scenario = idx >= 0 ? scenarios[idx] : undefined;
   return scenario ? (
     <Question key={id} scenario={scenario} index={idx} />
   ) : (
-    <Screen back fallback="/practice" title="Luyện tập">
-      <Empty icon="clipboard-outline" title="Không tìm thấy bài" detail="Quay lại danh sách luyện tập." />
+    <Screen back fallback="/practice" title={t('practice.title')}>
+      <Empty icon="clipboard-outline" title={t('practice.notFoundTitle')} detail={t('practice.notFoundDetail')} />
     </Screen>
   );
 }
 
 function Question({ scenario, index }: { scenario: (typeof scenarios)[number]; index: number }) {
   const { state, saveAttempt } = useProgress();
+  const { t, categoryShort, scenarioTitle, scenarioPrompt, scenarioDifficulty } = useI18n();
   const [choice, setChoice] = useState<string>();
   const [feedback, setFeedback] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,7 +36,7 @@ function Question({ scenario, index }: { scenario: (typeof scenarios)[number]; i
 
   async function submit() {
     if (!choice) {
-      setError('Chọn một phương án trước khi nộp.');
+      setError(t('practice.selectFirstError'));
       return;
     }
     if (busy) return;
@@ -46,7 +49,7 @@ function Question({ scenario, index }: { scenario: (typeof scenarios)[number]; i
       }
       setFeedback(correct);
     } catch {
-      setError('Chưa lưu được kết quả. Thử nộp lại.');
+      setError(t('practice.saveAttemptError'));
     } finally {
       setBusy(false);
     }
@@ -56,17 +59,21 @@ function Question({ scenario, index }: { scenario: (typeof scenarios)[number]; i
     <Screen
       back
       fallback="/practice"
-      eyebrow={`BÀI ${index + 1}/${scenarios.length} · ${scenario.difficulty.toUpperCase()}`}
-      title={scenario.title}
-      detail={scenario.prompt}
+      eyebrow={t('practice.eyebrow', {
+        idx: index + 1,
+        total: scenarios.length,
+        difficulty: scenarioDifficulty(scenario.difficulty).toUpperCase(),
+      })}
+      title={scenarioTitle(scenario.id)}
+      detail={scenarioPrompt(scenario.id)}
     >
       <Card style={{ padding: 0, overflow: 'hidden' }}>
         <View style={{ paddingHorizontal: 15, paddingTop: 12, paddingBottom: 6 }}>
           <Txt kind="caption" color={c.muted} style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
-            Cấu hình cần xử lý
+            {t('practice.configHeading')}
           </Txt>
         </View>
-        {categories.map((key, i) => (
+        {categories.map((key) => (
           <View
             key={key}
             style={[
@@ -74,13 +81,13 @@ function Question({ scenario, index }: { scenario: (typeof scenarios)[number]; i
               {
                 paddingHorizontal: 15,
                 paddingVertical: 10,
-                borderTopWidth: i === 0 ? 1 : 1,
+                borderTopWidth: 1,
                 borderTopColor: c.line,
               },
             ]}
           >
             <Txt kind="small" color={c.muted}>
-              {categoryInfo[key].short}
+              {categoryShort(key)}
             </Txt>
             <Txt kind="mono" color={c.ink}>
               {getPart(scenario.selection[key])?.name ?? ''}
@@ -90,7 +97,7 @@ function Question({ scenario, index }: { scenario: (typeof scenarios)[number]; i
       </Card>
 
       <View style={styles.stack}>
-        <Heading title="Chọn đáp án" />
+        <Heading title={t('practice.chooseHeading')} />
         {scenario.choices.map((partId) => {
           const part = getPart(partId);
           return (
@@ -112,7 +119,7 @@ function Question({ scenario, index }: { scenario: (typeof scenarios)[number]; i
         {error ? <ErrorText>{error}</ErrorText> : null}
         {feedback === null && (
           <Button
-            label="Nộp đáp án"
+            label={t('practice.submitBtn')}
             icon="check"
             fullWidth
             busy={busy}
@@ -133,13 +140,19 @@ function Question({ scenario, index }: { scenario: (typeof scenarios)[number]; i
             }}
           >
             <View style={styles.spread}>
-              <Chip tone={feedback ? 'success' : 'error'}>{feedback ? 'Đúng' : 'Chưa đúng'}</Chip>
+              <Chip tone={feedback ? 'success' : 'error'}>
+                {feedback ? t('practice.correct') : t('practice.wrong')}
+              </Chip>
               <Txt kind="mono" color={c.ink}>
-                {`Lần đầu: ${first?.correct ? 'Đúng' : 'Sai'} · ${score.correct}/${score.total}`}
+                {t('practice.firstAttemptMeta', {
+                  status: first?.correct ? t('practice.correct') : t('practice.wrong'),
+                  correct: score.correct,
+                  total: score.total,
+                })}
               </Txt>
             </View>
             <Txt kind="button" style={{ color: c.ink }}>
-              Vì sao?
+              {t('practice.whyHeading')}
             </Txt>
             <Txt kind="small" style={{ color: c.ink, lineHeight: 20 }}>
               {localExplanation(conflict, scenario.selection, 'explain')}
@@ -149,7 +162,7 @@ function Question({ scenario, index }: { scenario: (typeof scenarios)[number]; i
           <Tutor selection={scenario.selection} conflict={conflict} />
 
           <Button
-            label="Thử lại bài này"
+            label={t('practice.retryBtn')}
             variant="secondary"
             fullWidth
             icon="restart"

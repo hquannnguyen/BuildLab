@@ -5,11 +5,13 @@ import { ActivityIndicator, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ProgressProvider, useProgress } from '../src/data/progress';
 import { FloatingChatbot } from '../src/ui/FloatingChatbot';
+import { useI18n } from '../src/ui/i18n';
 import { Button, Txt, useColors } from '../src/ui/kit';
 
 function Navigation() {
   const { ready, loadError, retry, state } = useProgress();
   const colors = useColors();
+  const { t } = useI18n();
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
@@ -43,13 +45,13 @@ function Navigation() {
         >
           {loadError ? (
             <>
-              <Txt kind="heading">Không mở được dữ liệu</Txt>
-              <Button label="Thử lại" onPress={retry} />
+              <Txt kind="heading">{t('app.loadError')}</Txt>
+              <Button label={t('app.retry')} onPress={retry} />
             </>
           ) : (
             <>
               <ActivityIndicator color={colors.primary} />
-              <Txt kind="muted">Đang mở BuildLab</Txt>
+              <Txt kind="muted">{t('app.loading')}</Txt>
             </>
           )}
         </View>

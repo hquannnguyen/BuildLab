@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
 import { View } from 'react-native';
+import { useI18n } from '../../src/ui/i18n';
 import { Glyph, useColors } from '../../src/ui/kit';
 import type { IconName } from '../../src/ui/kit';
 
@@ -32,6 +33,7 @@ function TabIcon({
 
 export default function TabsLayout() {
   const c = useColors();
+  const { t } = useI18n();
   return (
     <Tabs
       screenOptions={{
@@ -53,7 +55,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Trang chủ',
+          title: t('tab.home'),
           tabBarIcon: ({ color, focused }) => (
             <TabIcon name="home-variant-outline" color={color} focused={focused} pillColor={c.primarySoft} />
           ),
@@ -62,7 +64,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="catalog"
         options={{
-          title: 'Linh kiện',
+          title: t('tab.catalog'),
           tabBarIcon: ({ color, focused }) => (
             <TabIcon name="cpu-64-bit" color={color} focused={focused} pillColor={c.primarySoft} />
           ),
@@ -71,7 +73,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="builds"
         options={{
-          title: 'Cấu hình',
+          title: t('tab.builds'),
           tabBarIcon: ({ color, focused }) => (
             <TabIcon name="layers-outline" color={color} focused={focused} pillColor={c.primarySoft} />
           ),
@@ -80,7 +82,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="learn"
         options={{
-          title: 'Học tập',
+          title: t('tab.learn'),
           tabBarIcon: ({ color, focused }) => (
             <TabIcon name="book-open-variant-outline" color={color} focused={focused} pillColor={c.primarySoft} />
           ),
@@ -89,7 +91,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="practice"
         options={{
-          title: 'Luyện tập',
+          title: t('tab.practice'),
           tabBarIcon: ({ color, focused }) => (
             <TabIcon name="target" color={color} focused={focused} pillColor={c.primarySoft} />
           ),

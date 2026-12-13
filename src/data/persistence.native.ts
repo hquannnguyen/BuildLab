@@ -1,11 +1,11 @@
 import { openDatabaseAsync } from 'expo-sqlite';
 import type { Selection } from '../domain/catalog';
-import type { Build, StepId, ThemeMode } from '../domain/learning';
+import type { Build, Locale, StepId, ThemeMode } from '../domain/learning';
 import type { Persistence } from './persistence.types';
 
 type BuildRow = { id: string; name: string; selection: string; completed: string; updated_at: number };
 type AttemptRow = { scenario_id: string; part_id: string; correct: number; created_at: number };
-type PreferencesRow = { active_id: string | null; theme: ThemeMode };
+type PreferencesRow = { active_id: string | null; theme: ThemeMode; locale?: Locale };
 
 async function initialize() {
   const db = await openDatabaseAsync('buildlab.db');
@@ -23,10 +23,17 @@ async function initialize() {
         );
         CREATE TABLE IF NOT EXISTS preferences (
           id INTEGER PRIMARY KEY CHECK (id = 1), active_id TEXT,
-          theme TEXT NOT NULL CHECK (theme IN ('light','dark'))
+          theme TEXT NOT NULL CHECK (theme IN ('light','dark')),
+          locale TEXT NOT NULL DEFAULT 'vi' CHECK (locale IN ('vi','en'))
         );
-        INSERT OR IGNORE INTO preferences (id, active_id, theme) VALUES (1, NULL, 'light');
       `);
+      const cols = await transaction.getAllAsync<{ name: string }>('PRAGMA table_info(preferences)');
+      if (!cols.some((col) => col.name === 'locale')) {
+        await transaction.execAsync("ALTER TABLE preferences ADD COLUMN locale TEXT NOT NULL DEFAULT 'vi';");
+      }
+      await transaction.execAsync(
+        "INSERT OR IGNORE INTO preferences (id, active_id, theme, locale) VALUES (1, NULL, 'light', 'vi');",
+      );
     });
     return db;
   } catch (error) {
@@ -46,7 +53,9 @@ export const storage: Persistence = {
     const db = await database();
     const rows = await db.getAllAsync<BuildRow>('SELECT * FROM builds ORDER BY updated_at DESC');
     const attemptRows = await db.getAllAsync<AttemptRow>('SELECT * FROM first_attempts ORDER BY created_at');
-    const preferences = await db.getFirstAsync<PreferencesRow>('SELECT active_id, theme FROM preferences WHERE id = 1');
+    const preferences = await db.getFirstAsync<PreferencesRow>(
+      'SELECT active_id, theme, locale FROM preferences WHERE id = 1',
+    );
     return {
       builds: rows.map((row): Build => ({
         id: row.id, name: row.name, selection: JSON.parse(row.selection) as Selection,
@@ -56,6 +65,7 @@ export const storage: Persistence = {
         scenarioId: row.scenario_id, partId: row.part_id, correct: row.correct === 1, createdAt: row.created_at,
       })),
       theme: preferences?.theme ?? 'light',
+      locale: preferences?.locale === 'en' ? 'en' : 'vi',
       activeId: preferences?.active_id ?? null,
     };
   },
@@ -89,5 +99,9 @@ export const storage: Persistence = {
   async setTheme(theme) {
     const db = await database();
     await db.runAsync('UPDATE preferences SET theme = ? WHERE id = 1', theme);
+  },
+  async setLocale(locale) {
+    const db = await database();
+    await db.runAsync('UPDATE preferences SET locale = ? WHERE id = 1', locale);
   },
 };

@@ -12,6 +12,7 @@ import {
 } from '../../src/domain/catalog';
 import type { AnyPart, CatalogCategory } from '../../src/domain/catalog';
 import { evaluate } from '../../src/domain/learning';
+import { useI18n } from '../../src/ui/i18n';
 import { Chip, Empty, Glyph, PartTile, Screen, Txt, styles, useColors } from '../../src/ui/kit';
 
 const searchable = (value: string) =>
@@ -25,6 +26,7 @@ export default function Catalog() {
   const [query, setQuery] = useState('');
   const [sortAlpha, setSortAlpha] = useState(false);
   const { state } = useProgress();
+  const { t, categoryLabel, categoryShort, locale } = useI18n();
   const router = useRouter();
   const c = useColors();
 
@@ -37,23 +39,23 @@ export default function Catalog() {
 
   const filtered = allCatalogParts.filter((part) => {
     if (category !== 'all' && category !== part.category) return false;
-    const text = `${part.name} ${catalogCategoryInfo[part.category].short} ${catalogCategoryInfo[part.category].label} ${catalogSpecs(part).map((item) => item.value).join(' ')}`;
+    const text = `${part.name} ${categoryShort(part.category)} ${categoryLabel(part.category)} ${catalogCategoryInfo[part.category].label} ${catalogSpecs(part).map((item) => item.value).join(' ')}`;
     return searchable(text).includes(search);
   });
 
-  const matching = sortAlpha ? [...filtered].sort((a, b) => a.name.localeCompare(b.name, 'vi')) : filtered;
+  const matching = sortAlpha ? [...filtered].sort((a, b) => a.name.localeCompare(b.name, locale)) : filtered;
 
   function renderBadge(part: AnyPart) {
     if (activeBuild && isCategory(part.category)) {
       if (activeBuild.selection[part.category] === part.id) {
-        return <Chip tone="success">Trong build</Chip>;
+        return <Chip tone="success">{t('catalog.inBuild')}</Chip>;
       }
       if (part.category !== 'board' && part.category !== 'psu' && activeBuild.selection.board) {
         const conflict = evaluate({ ...activeBuild.selection, [part.category]: part.id }).find(
           (chk) => chk.status === 'conflict' && chk.part.id === part.id,
         );
         if (conflict) {
-          return <Chip tone="error">Xung đột</Chip>;
+          return <Chip tone="error">{t('catalog.conflict')}</Chip>;
         }
       }
     }
@@ -62,7 +64,7 @@ export default function Catalog() {
   }
 
   return (
-    <Screen title="Linh kiện" detail="Lý thuyết linh kiện · tra thông số cho kiểm tra tương thích.">
+    <Screen title={t('catalog.title')} detail={t('catalog.detail')}>
       {/* Search & Sort Bar */}
       <View style={[styles.row, { gap: 8 }]}>
         <View
@@ -81,8 +83,8 @@ export default function Catalog() {
         >
           <Glyph name="magnify" color={c.muted} size={20} />
           <TextInput
-            accessibilityLabel="Tìm linh kiện"
-            placeholder="Tìm CPU, RAM, socket..."
+            accessibilityLabel={t('catalog.searchPlaceholder')}
+            placeholder={t('catalog.searchPlaceholder')}
             placeholderTextColor={c.muted}
             onChangeText={setQuery}
             value={query}
@@ -90,7 +92,7 @@ export default function Catalog() {
             style={{ flex: 1, minHeight: 46, color: c.ink, fontSize: 15 }}
           />
           {query ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Xóa tìm kiếm" onPress={() => setQuery('')}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('catalog.clearSearch')} onPress={() => setQuery('')}>
               <Glyph name="close-circle" color={c.muted} size={18} />
             </Pressable>
           ) : null}
@@ -98,7 +100,7 @@ export default function Catalog() {
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Đổi kiểu sắp xếp"
+          accessibilityLabel={t('catalog.sortA11y')}
           onPress={() => setSortAlpha((v) => !v)}
           style={({ pressed }) => ({
             width: 48,
@@ -120,7 +122,7 @@ export default function Catalog() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {(['all', ...catalogCategories] as const).map((key) => {
           const active = category === key;
-          const label = key === 'all' ? 'Tất cả' : catalogCategoryInfo[key].short;
+          const label = key === 'all' ? t('catalog.all') : categoryShort(key);
           const icon = key === 'all' ? ('layers-outline' as const) : catalogCategoryInfo[key].icon;
           return (
             <Pressable
@@ -153,10 +155,10 @@ export default function Catalog() {
       {/* Result Count Bar */}
       <View style={styles.spread}>
         <Txt kind="small" color={c.ink} style={{ fontWeight: '700' }}>
-          {`${matching.length} linh kiện`}
+          {t('catalog.count', { count: matching.length })}
         </Txt>
         <Txt kind="small" color={c.primary} style={{ fontWeight: '600' }}>
-          {`Sắp xếp: ${sortAlpha ? 'Tên A–Z' : 'Danh mục'}`}
+          {t('catalog.sortLabel', { mode: sortAlpha ? t('catalog.sortAlpha') : t('catalog.sortCategory') })}
         </Txt>
       </View>
 
@@ -172,9 +174,9 @@ export default function Catalog() {
         ))}
         {!matching.length && (
           <Empty
-            title="Chưa tìm thấy linh kiện"
+            title={t('catalog.emptyTitle')}
             icon="magnify"
-            detail="Thử tìm một tên khác hoặc chọn nhóm khác."
+            detail={t('catalog.emptyDetail')}
           />
         )}
       </View>

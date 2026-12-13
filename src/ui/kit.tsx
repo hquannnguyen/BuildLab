@@ -15,8 +15,9 @@ import {
 import type { ScrollViewProps, StyleProp, TextStyle, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { AnyPart } from '../domain/catalog';
-import { catalogCategoryInfo, catalogSpecs } from '../domain/catalog';
+import { catalogSpecs } from '../domain/catalog';
 import { useProgress } from '../data/progress';
+import { useI18n } from './i18n';
 import { getTheme } from './theme';
 import { partPhoto } from './partMedia';
 
@@ -336,6 +337,7 @@ export function Screen({
 } & Pick<ScrollViewProps, 'scrollEnabled'>>) {
   const c = useColors();
   const router = useRouter();
+  const { t } = useI18n();
   return (
     <SafeAreaView
       edges={back ? ['top', 'bottom', 'left', 'right'] : ['top', 'left', 'right']}
@@ -348,7 +350,7 @@ export function Screen({
               {back && (
                 <IconButton
                   icon="arrow-left"
-                  label="Quay lại"
+                  label={t('common.back')}
                   onPress={() => (router.canGoBack() ? router.back() : router.replace(fallback))}
                 />
               )}
@@ -470,6 +472,7 @@ export function PartTile({
   badge?: ReactNode;
 }) {
   const c = useColors();
+  const { categoryLabel } = useI18n();
   const photo = partPhoto(part);
   const content = (
     <>
@@ -486,7 +489,7 @@ export function PartTile({
       />
       <View style={[styles.flex, { gap: 3 }]}>
         <Txt kind="caption" color={c.muted} style={{ textTransform: 'uppercase', letterSpacing: 0.4 }}>
-          {catalogCategoryInfo[part.category].label}
+          {categoryLabel(part.category)}
         </Txt>
         <Txt kind="button">{part.name}</Txt>
         <Txt kind="mono" color={c.primary}>

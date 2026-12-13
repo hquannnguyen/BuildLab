@@ -1,4 +1,4 @@
-import type { Attempt, Build, Progress, ThemeMode } from '../domain/learning';
+import type { Attempt, Build, Locale, Progress, ThemeMode } from '../domain/learning';
 
 export interface Persistence {
   load(): Promise<Progress>;
@@ -7,4 +7,5 @@ export interface Persistence {
   saveAttempt(attempt: Attempt): Promise<void>;
   setActive(id: string): Promise<void>;
   setTheme(theme: ThemeMode): Promise<void>;
+  setLocale(locale: Locale): Promise<void>;
 }

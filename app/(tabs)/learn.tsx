@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { theoryModules } from '../../src/domain/theory';
+import { useI18n } from '../../src/ui/i18n';
 import {
   ActionRow,
   Button,
@@ -20,70 +21,33 @@ import { getLessonVisual, getStageVisual } from '../../src/ui/partMedia';
 
 type LearnTab = 'theory' | 'models' | 'guides';
 
-const learnTabs: readonly { key: LearnTab; label: string }[] = [
-  { key: 'theory', label: 'Lý thuyết' },
-  { key: 'models', label: 'Mô hình 3D' },
-  { key: 'guides', label: 'Tài liệu' },
-];
-
-const modelLessons = [
-  {
-    profile: 'standard',
-    title: 'Bài 1 · PC học tập cơ bản',
-    detail: '16 cụm linh kiện',
-    chipLabel: 'Cơ bản',
-    chipTone: 'success' as ChipTone,
-    visual: getStageVisual('pc_cad'),
-  },
-  {
-    profile: 'pro',
-    title: 'Bài 2 · PC chi tiết cao + dây',
-    detail: '22 cụm · dây nguồn & AIO',
-    chipLabel: 'Chi tiết cao',
-    chipTone: 'primary' as ChipTone,
-    visual: getStageVisual('pc_exploded'),
-  },
-  {
-    profile: 'lesson3',
-    title: 'Bài 3 · PC đầy đủ & chú thích',
-    detail: '17 chú thích Anh–Việt (GLB)',
-    chipLabel: '17 chú thích',
-    chipTone: 'info' as ChipTone,
-    visual: getLessonVisual('case_glass'),
-  },
-  {
-    profile: 'lesson4',
-    title: 'Bài 4 · PC tản nước custom',
-    detail: '12 cụm GLB · custom loop',
-    chipLabel: 'Custom loop',
-    chipTone: 'info' as ChipTone,
-    visual: getLessonVisual('custom_loop'),
-  },
-] as const;
-
 const guideItems = [
   {
     brand: 'INTEL',
     title: 'Intel LGA1700',
-    detail: 'Hướng dẫn lắp CPU & tản nhiệt kèm hộp',
+    detailVi: 'Hướng dẫn lắp CPU & tản nhiệt kèm hộp',
+    detailEn: 'CPU & stock cooler installation manual',
     icon: 'cpu-64-bit' as const,
   },
   {
     brand: 'MSI',
     title: 'MSI PRO B660M-A DDR4',
-    detail: 'Sổ tay bo mạch: socket, DIMM A2/B2, M.2, chân JFP1',
+    detailVi: 'Sổ tay bo mạch: socket, DIMM A2/B2, M.2, chân JFP1',
+    detailEn: 'Motherboard manual: socket, DIMM A2/B2, M.2, JFP1 headers',
     icon: 'expansion-card-variant' as const,
   },
   {
     brand: 'CORSAIR',
     title: 'Corsair 4000D Airflow',
-    detail: 'Lắp bo mạch chủ, PSU và đi dây gọn trong vỏ máy',
+    detailVi: 'Lắp bo mạch chủ, PSU và đi dây gọn trong vỏ máy',
+    detailEn: 'Chassis layout, PSU mounting & cable routing guide',
     icon: 'desktop-tower' as const,
   },
   {
     brand: 'AMD',
     title: 'AMD Socket AM4',
-    detail: 'Lắp CPU Ryzen & cơ chế chốt khóa ZIF',
+    detailVi: 'Lắp CPU Ryzen & cơ chế khóa ZIF',
+    detailEn: 'Ryzen CPU placement & ZIF lever retention mechanism',
     icon: 'chip' as const,
   },
 ] as const;
@@ -91,10 +55,52 @@ const guideItems = [
 export default function LearnScreen() {
   const c = useColors();
   const router = useRouter();
+  const { t, isEn } = useI18n();
   const [tab, setTab] = useState<LearnTab>('models');
 
+  const learnTabs: readonly { key: LearnTab; label: string }[] = [
+    { key: 'theory', label: t('learn.segTheory') },
+    { key: 'models', label: t('learn.segModels') },
+    { key: 'guides', label: t('learn.segGuides') },
+  ];
+
+  const modelLessons = [
+    {
+      profile: 'standard',
+      title: t('learn.lesson1Title'),
+      detail: t('learn.lesson1Detail'),
+      chipLabel: t('learn.lesson1Chip'),
+      chipTone: 'success' as ChipTone,
+      visual: getStageVisual('pc_cad'),
+    },
+    {
+      profile: 'pro',
+      title: t('learn.lesson2Title'),
+      detail: t('learn.lesson2Detail'),
+      chipLabel: t('learn.lesson2Chip'),
+      chipTone: 'primary' as ChipTone,
+      visual: getStageVisual('pc_exploded'),
+    },
+    {
+      profile: 'lesson3',
+      title: t('learn.lesson3Title'),
+      detail: t('learn.lesson3Detail'),
+      chipLabel: t('learn.lesson3Chip'),
+      chipTone: 'info' as ChipTone,
+      visual: getLessonVisual('case_glass'),
+    },
+    {
+      profile: 'lesson4',
+      title: t('learn.lesson4Title'),
+      detail: t('learn.lesson4Detail'),
+      chipLabel: t('learn.lesson4Chip'),
+      chipTone: 'info' as ChipTone,
+      visual: getLessonVisual('custom_loop'),
+    },
+  ] as const;
+
   return (
-    <Screen title="Học tập" detail="Lý thuyết → mô hình 3D → tài liệu hãng.">
+    <Screen title={t('learn.title')} detail={t('learn.detail')}>
       <SegmentedControl options={learnTabs} value={tab} onChange={setTab} />
 
       {tab === 'models' && (
@@ -154,23 +160,23 @@ export default function LearnScreen() {
           </View>
 
           <View style={styles.stack}>
-            <Heading title="Công cụ thực hành" />
+            <Heading title={t('learn.toolsHeading')} />
             <ActionRow
               icon="cube-scan"
-              title="Khám phá bo mạch 3D"
-              detail="Xoay bo mạch, chạm để tìm socket & khe RAM"
+              title={t('learn.toolBoardTitle')}
+              detail={t('learn.toolBoardDetail')}
               onPress={() => router.push('/board')}
             />
             <ActionRow
               icon="wrench-outline"
-              title="Kiểm tra rồi lắp ráp"
-              detail="Sửa cấu hình mẫu rồi đặt từng linh kiện vào vỏ"
+              title={t('learn.toolCheckTitle')}
+              detail={t('learn.toolCheckDetail')}
               onPress={() => router.push({ pathname: '/build/[id]', params: { id: 'new', example: 'memory' } })}
             />
             <ActionRow
               icon="file-document-outline"
-              title="Tài liệu Intel · MSI · Corsair"
-              detail="Hướng dẫn chính hãng và video theo từng linh kiện"
+              title={t('learn.toolGuidesTitle')}
+              detail={t('learn.toolGuidesDetail')}
               onPress={() => router.push('/guides')}
             />
           </View>
@@ -181,32 +187,32 @@ export default function LearnScreen() {
         <>
           <Card style={{ backgroundColor: c.hero, borderColor: c.hero, padding: 18, gap: 10 }}>
             <Txt kind="caption" color={c.heroText} style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
-              LÝ THUYẾT & QUY TRÌNH MSI
+              {t('learn.theoryHeroEyebrow')}
             </Txt>
             <Txt kind="title" color={c.onHero}>
-              7 bài học phần cứng & Quizz 10 câu
+              {t('learn.theoryHeroTitle')}
             </Txt>
             <Txt kind="small" color={c.heroText}>
-              Học cấu tạo bo mạch chủ, CPU, RAM, lưu trữ, nguồn kèm sơ đồ 4 giai đoạn và bài kiểm tra trắc nghiệm.
+              {t('learn.theoryHeroDetail')}
             </Txt>
             <Button
               variant="accent"
               fullWidth
-              label="Mở toàn bộ Lý thuyết & Quizz"
+              label={t('learn.theoryOpenAll')}
               icon="school-outline"
               onPress={() => router.push('/theory')}
             />
           </Card>
 
           <View style={styles.stack}>
-            <Heading title="Danh sách 7 bài học" />
+            <Heading title={t('learn.theoryListHeading')} />
             {theoryModules.map((mod) => (
               <ActionRow
                 key={mod.id}
                 icon="book-open-variant-outline"
-                title={`Bài ${mod.order} · ${mod.title}`}
+                title={`${isEn ? 'Lesson' : 'Bài'} ${mod.order} · ${mod.title}`}
                 detail={`${mod.subtitle} · ${mod.manualRef}`}
-                trailing={<Chip tone="primary">{mod.quiz.length} câu</Chip>}
+                trailing={<Chip tone="primary">{t('learn.theoryQuizCount', { count: mod.quiz.length })}</Chip>}
                 onPress={() => router.push('/theory')}
               />
             ))}
@@ -222,14 +228,14 @@ export default function LearnScreen() {
                 key={g.brand}
                 icon={g.icon}
                 title={g.title}
-                detail={g.detail}
+                detail={isEn ? g.detailEn : g.detailVi}
                 trailing={<Chip tone="info">{g.brand}</Chip>}
                 onPress={() => router.push('/guides')}
               />
             ))}
           </View>
           <Button
-            label="Mở kho Tài liệu & Video"
+            label={t('learn.guidesOpenAll')}
             icon="book-open-page-variant-outline"
             fullWidth
             onPress={() => router.push('/guides')}

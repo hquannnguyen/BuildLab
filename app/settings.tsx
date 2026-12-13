@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useProgress } from '../src/data/progress';
-import type { ThemeMode } from '../src/domain/learning';
+import type { Locale, ThemeMode } from '../src/domain/learning';
+import { useI18n } from '../src/ui/i18n';
 import {
   ActionRow,
   Card,
@@ -15,56 +16,85 @@ import {
   useColors,
 } from '../src/ui/kit';
 
-const themeOptions: readonly { key: ThemeMode; label: string }[] = [
-  { key: 'light', label: 'Sáng' },
-  { key: 'dark', label: 'Tối' },
+const languageOptions: readonly { key: Locale; label: string }[] = [
+  { key: 'vi', label: 'Tiếng Việt' },
+  { key: 'en', label: 'English' },
 ];
 
 export default function Settings() {
-  const { state, setTheme } = useProgress();
-  const [error, setError] = useState(false);
+  const { state, setTheme, setLocale } = useProgress();
+  const { t, locale } = useI18n();
+  const [themeError, setThemeError] = useState(false);
+  const [langError, setLangError] = useState(false);
   const router = useRouter();
   const c = useColors();
 
+  const themeOptions: readonly { key: ThemeMode; label: string }[] = [
+    { key: 'light', label: t('settings.light') },
+    { key: 'dark', label: t('settings.dark') },
+  ];
+
   function handleTheme(next: ThemeMode) {
-    setError(false);
-    void setTheme(next).catch(() => setError(true));
+    setThemeError(false);
+    void setTheme(next).catch(() => setThemeError(true));
+  }
+
+  function handleLanguage(next: Locale) {
+    setLangError(false);
+    void setLocale(next).catch(() => setLangError(true));
   }
 
   return (
-    <Screen back title="Cài đặt">
+    <Screen back title={t('settings.title')}>
       <View style={styles.stack}>
         <Txt kind="caption" color={c.muted} style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
-          GIAO DIỆN
+          {t('settings.appearance')}
         </Txt>
         <Card style={styles.group}>
           <View style={styles.spread}>
             <View style={styles.flex}>
-              <Txt kind="heading">Chủ đề hiển thị</Txt>
-              <Txt kind="small">Tùy chọn được lưu cục bộ và khôi phục khi mở lại app.</Txt>
+              <Txt kind="heading">{t('settings.themeTitle')}</Txt>
+              <Txt kind="small">{t('settings.themeHint')}</Txt>
             </View>
-            <Chip tone="primary">{state.theme === 'dark' ? 'Tối' : 'Sáng'}</Chip>
+            <Chip tone="primary">{state.theme === 'dark' ? t('settings.dark') : t('settings.light')}</Chip>
           </View>
           <SegmentedControl options={themeOptions} value={state.theme} onChange={handleTheme} />
-          {error && <ErrorText>Không thể lưu giao diện. Thử lại.</ErrorText>}
+          {themeError ? <ErrorText>{t('settings.themeError')}</ErrorText> : null}
         </Card>
       </View>
 
       <View style={styles.stack}>
         <Txt kind="caption" color={c.muted} style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
-          THÔNG TIN
+          {t('settings.languageSection')}
+        </Txt>
+        <Card style={styles.group}>
+          <View style={styles.spread}>
+            <View style={styles.flex}>
+              <Txt kind="heading">{t('settings.languageTitle')}</Txt>
+              <Txt kind="small">{t('settings.languageHint')}</Txt>
+            </View>
+            <Chip tone="info">{locale === 'en' ? 'English' : 'Tiếng Việt'}</Chip>
+          </View>
+          <SegmentedControl options={languageOptions} value={locale} onChange={handleLanguage} />
+          {langError ? <ErrorText>{t('settings.languageError')}</ErrorText> : null}
+        </Card>
+      </View>
+
+      <View style={styles.stack}>
+        <Txt kind="caption" color={c.muted} style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
+          {t('settings.about')}
         </Txt>
         <ActionRow
           icon="book-open-page-variant-outline"
-          title="Nguồn ảnh & mô hình 3D"
-          detail="Tài liệu Intel, MSI, Corsair, Sketchfab và bản quyền Wikimedia CC"
+          title={t('settings.creditsTitle')}
+          detail={t('settings.creditsDetail')}
           onPress={() => router.push('/guides')}
         />
         <Card>
           <View style={styles.spread}>
-            <Txt kind="button">Phiên bản ứng dụng</Txt>
+            <Txt kind="button">{t('settings.versionTitle')}</Txt>
             <Txt kind="mono" color={c.primary}>
-              v2.0 · Đề tài 23
+              {t('settings.versionValue')}
             </Txt>
           </View>
         </Card>

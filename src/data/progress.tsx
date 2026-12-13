@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 import { initialProgress } from '../domain/learning';
-import type { Attempt, Build, Progress, ThemeMode } from '../domain/learning';
+import type { Attempt, Build, Locale, Progress, ThemeMode } from '../domain/learning';
 import { storage } from './persistence';
 
 type ProgressContext = {
@@ -11,6 +11,7 @@ type ProgressContext = {
   saveAttempt(attempt: Attempt): Promise<void>;
   setActive(id: string): Promise<void>;
   setTheme(theme: ThemeMode): Promise<void>;
+  setLocale(locale: Locale): Promise<void>;
 };
 const ProgressData = createContext<ProgressContext | null>(null);
 
@@ -53,6 +54,7 @@ export function ProgressProvider({ children }: PropsWithChildren) {
     )),
     setActive: (id) => write(() => storage.setActive(id), (value) => ({ ...value, activeId: id })),
     setTheme: (theme) => write(() => storage.setTheme(theme), (value) => ({ ...value, theme })),
+    setLocale: (locale) => write(() => storage.setLocale(locale), (value) => ({ ...value, locale })),
   }}>{children}</ProgressData.Provider>;
 }
 

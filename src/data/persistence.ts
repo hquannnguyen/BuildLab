@@ -6,7 +6,13 @@ const key = 'buildlab.progress.v1';
 
 function read(): Progress {
   const saved = localStorage.getItem(key);
-  return saved ? JSON.parse(saved) as Progress : initialProgress;
+  if (!saved) return initialProgress;
+  const parsed = JSON.parse(saved) as Partial<Progress>;
+  return {
+    ...initialProgress,
+    ...parsed,
+    locale: parsed.locale === 'en' ? 'en' : 'vi',
+  };
 }
 
 function write(change: (state: Progress) => Progress) {
@@ -20,4 +26,5 @@ export const storage: Persistence = {
   async saveAttempt(attempt) { write((state) => state.attempts.some((item) => item.scenarioId === attempt.scenarioId) ? state : { ...state, attempts: [...state.attempts, attempt] }); },
   async setActive(id) { write((state) => ({ ...state, activeId: id })); },
   async setTheme(theme) { write((state) => ({ ...state, theme })); },
+  async setLocale(locale) { write((state) => ({ ...state, locale })); },
 };

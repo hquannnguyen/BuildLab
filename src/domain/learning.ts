@@ -218,11 +218,12 @@ export function grade(scenario: Scenario, partId: string): boolean {
 }
 
 export type ThemeMode = 'light' | 'dark';
+export type Locale = 'vi' | 'en';
 export type Build = { id: string; name: string; selection: Selection; completed: StepId[]; updatedAt: number };
 export type Attempt = { scenarioId: string; partId: string; correct: boolean; createdAt: number };
-export type Progress = { builds: Build[]; attempts: Attempt[]; theme: ThemeMode; activeId: string | null };
+export type Progress = { builds: Build[]; attempts: Attempt[]; theme: ThemeMode; locale: Locale; activeId: string | null };
 
-export const initialProgress: Progress = { builds: [], attempts: [], theme: 'light', activeId: null };
+export const initialProgress: Progress = { builds: [], attempts: [], theme: 'light', locale: 'vi', activeId: null };
 
 export function updateBuild(build: Build, name: string, selection: Selection, updatedAt = Date.now()): Build {
   return {

@@ -7,6 +7,7 @@ import { DesktopPc3DScene, cameraPresets } from '../src/ui/DesktopPc3DScene';
 import type { CameraPose } from '../src/ui/DesktopPc3DScene';
 import { Lesson3Workspace } from '../src/ui/Lesson3Workspace';
 import { Lesson4Workspace } from '../src/ui/Lesson4Workspace';
+import { useI18n } from '../src/ui/i18n';
 import { Button, Card, Chip, Glyph, Heading, Screen, Txt, styles, useColors } from '../src/ui/kit';
 import { bomPartPhoto } from '../src/ui/partMedia';
 
@@ -23,6 +24,7 @@ const explodeStops = [
 export default function DesktopPc3DRoute() {
   const params = useLocalSearchParams<{ profile?: string }>();
   const c = useColors();
+  const { t } = useI18n();
   const [modelChoice, setModelChoice] = useState<Pc3dModelChoice>(() => {
     const queryProfile =
       params.profile ??
@@ -176,32 +178,32 @@ export default function DesktopPc3DRoute() {
     <Screen
       back
       fallback="/"
-      title="Mô hình Desktop PC 3D"
-      detail="Thực hành 4 bản 3D: Cơ bản (16 cụm), Chi tiết (22 cụm), Bài 3 (17 chú thích GLB) & Bài 4 (Custom Water Cooling)."
+      title={t('pc3d.title')}
+      detail={t('pc3d.detail')}
     >
       <Card>
-        <Txt kind="small">Chọn bài thực hành mô hình 3D</Txt>
+        <Txt kind="small">{t('pc3d.chooseLabel')}</Txt>
         <View style={styles.wrap}>
           <Button
-            label="Bài 4 · PC Tản nước Custom (12 cụm GLB)"
+            label={t('pc3d.lesson4')}
             icon="water-pump"
             secondary={modelChoice !== 'lesson4'}
             onPress={() => switchModel('lesson4')}
           />
           <Button
-            label="Bài 3 · PC Đầy đủ & 17 chú thích (GLB)"
+            label={t('pc3d.lesson3')}
             icon="monitor-screenshot"
             secondary={modelChoice !== 'lesson3'}
             onPress={() => switchModel('lesson3')}
           />
           <Button
-            label="Bài 2 · PC Chi tiết cao + Dây (22 cụm)"
+            label={t('pc3d.lesson2')}
             icon="water"
             secondary={modelChoice !== 'pro'}
             onPress={() => switchModel('pro')}
           />
           <Button
-            label="Bài 1 · PC Học tập cơ bản (16 cụm)"
+            label={t('pc3d.lesson1')}
             icon="cube-outline"
             secondary={modelChoice !== 'standard'}
             onPress={() => switchModel('standard')}

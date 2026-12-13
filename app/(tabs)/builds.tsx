@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { useProgress } from '../../src/data/progress';
 import { canAssemble, resumeStep, steps } from '../../src/domain/learning';
 import type { Build } from '../../src/domain/learning';
+import { useI18n } from '../../src/ui/i18n';
 import {
   Button,
   Card,
@@ -21,6 +22,7 @@ import { Sheet } from '../../src/ui/Sheet';
 
 export default function Builds() {
   const { state, removeBuild, setActive } = useProgress();
+  const { t } = useI18n();
   const router = useRouter();
   const [remove, setRemove] = useState<Build | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,7 +44,7 @@ export default function Builds() {
         router.push({ pathname: '/build/[id]', params: { id: build.id } });
       }
     } catch {
-      setError('Không mở được cấu hình. Thử lại.');
+      setError(t('builds.openError'));
     }
   }
 
@@ -54,7 +56,7 @@ export default function Builds() {
       await removeBuild(remove.id);
       setRemove(null);
     } catch {
-      setError('Chưa xóa được cấu hình. Thử lại.');
+      setError(t('builds.deleteError'));
     } finally {
       setBusy(false);
     }
@@ -62,17 +64,17 @@ export default function Builds() {
 
   return (
     <Screen
-      title="Cấu hình đã lưu"
-      detail="Mở để chỉnh hoặc tiếp tục từ bước đang làm."
-      action={<IconButton icon="plus" label="Tạo cấu hình" onPress={newBuild} />}
+      title={t('builds.title')}
+      detail={t('builds.detail')}
+      action={<IconButton icon="plus" label={t('home.createBuild')} onPress={newBuild} />}
     >
       {error ? <ErrorText>{error}</ErrorText> : null}
       {!state.builds.length ? (
         <Empty
-          title="Chưa có cấu hình nào"
-          detail="Chọn 5 linh kiện, đặt tên và lưu để kiểm tra tương thích và khôi phục khi mở lại."
+          title={t('builds.emptyTitle')}
+          detail={t('builds.emptyDetail')}
           icon="layers-outline"
-          action={<Button label="Tạo cấu hình" icon="plus" onPress={newBuild} />}
+          action={<Button label={t('home.createBuild')} icon="plus" onPress={newBuild} />}
         />
       ) : (
         <View style={styles.stack}>
@@ -85,12 +87,16 @@ export default function Builds() {
                   <View style={styles.flex}>
                     <Txt kind="heading">{build.name}</Txt>
                     <Txt kind="mono" color={c.muted}>
-                      {`${pickedCount}/5 linh kiện · Bước ${build.completed.length}/${steps.length}`}
+                      {t('builds.partsSteps', {
+                        picked: pickedCount,
+                        done: build.completed.length,
+                        total: steps.length,
+                      })}
                     </Txt>
                   </View>
                   <IconButton
                     icon="trash-can-outline"
-                    label={`Xóa ${build.name}`}
+                    label={`${t('builds.confirmDelete')} ${build.name}`}
                     onPress={() => setRemove(build)}
                   />
                 </View>
@@ -99,14 +105,14 @@ export default function Builds() {
 
                 <View style={styles.wrap}>
                   <Chip tone={compatible ? 'success' : 'warn'}>
-                    {compatible ? 'Sẵn sàng lắp' : 'Cần kiểm tra'}
+                    {compatible ? t('home.readyToBuild') : t('home.needsCheck')}
                   </Chip>
-                  {state.activeId === build.id && <Chip tone="primary">Đang làm</Chip>}
+                  {state.activeId === build.id && <Chip tone="primary">{t('builds.activeChip')}</Chip>}
                 </View>
 
                 <View style={styles.wrap}>
                   <Button
-                    label="Mở cấu hình"
+                    label={t('builds.openBuild')}
                     variant="secondary"
                     icon="wrench-outline"
                     onPress={() => {
@@ -115,7 +121,7 @@ export default function Builds() {
                   />
                   {compatible && (
                     <Button
-                      label="Tiếp tục lắp ráp"
+                      label={t('builds.continueAssembly')}
                       icon="arrow-right"
                       onPress={() => {
                         void open(build, true);
@@ -130,13 +136,13 @@ export default function Builds() {
       )}
 
       {remove && (
-        <Sheet title="Xóa cấu hình?" close={() => !busy && setRemove(null)}>
-          <Txt>{`“${remove.name}” và các bước đã lưu của cấu hình này sẽ bị xóa.`}</Txt>
+        <Sheet title={t('builds.deleteTitle')} close={() => !busy && setRemove(null)}>
+          <Txt>{t('builds.deleteBody', { name: remove.name })}</Txt>
           {error ? <ErrorText>{error}</ErrorText> : null}
           <View style={styles.wrap}>
-            <Button label="Giữ cấu hình" variant="secondary" onPress={() => setRemove(null)} />
+            <Button label={t('builds.keepBuild')} variant="secondary" onPress={() => setRemove(null)} />
             <Button
-              label="Xóa cấu hình"
+              label={t('builds.confirmDelete')}
               variant="danger"
               busy={busy}
               onPress={() => {
