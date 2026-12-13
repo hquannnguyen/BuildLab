@@ -1,16 +1,55 @@
 import type { ThemeMode } from '../domain/learning';
 
 export const light = {
-  bg: '#F3F6F3', surface: '#FFFFFF', soft: '#E8F0EB', ink: '#172B24', muted: '#50665C',
-  line: '#DBE5DD', primary: '#20684F', primaryText: '#FFFFFF',
-  accent: '#BDECCB', hero: '#10382C', heroText: '#D8EBDD',
-  warnBg: '#FFF0DB', warn: '#794618', errorBg: '#FCE8E3', error: '#8C2F22',
-};
-export const dark: typeof light = {
-  bg: '#11231C', surface: '#192F26', soft: '#243D32', ink: '#EAF4ED', muted: '#A9C5B5',
-  line: '#314B3E', primary: '#9ADBB1', primaryText: '#153526',
-  accent: '#BDECCB', hero: '#0D3326', heroText: '#D8EBDD',
-  warnBg: '#3E3022', warn: '#F3C190', errorBg: '#492B27', error: '#FFC6B9',
+  bg: '#F3F7F6',
+  surface: '#FFFFFF',
+  soft: '#E6F2EF',
+  ink: '#102A28',
+  muted: '#475569',
+  line: '#D5E2DF',
+  primary: '#0F766E',
+  primaryText: '#FFFFFF',
+  primarySoft: '#CCFBF1',
+  accent: '#C2410C',
+  accentText: '#FFFFFF',
+  accentSoft: '#FFEDD5',
+  hero: '#0B3B36',
+  onHero: '#F0FDFA',
+  heroText: '#A7D8CF',
+  success: '#15803D',
+  successSoft: '#DCFCE7',
+  warnBg: '#FEF3C7',
+  warn: '#A16207',
+  errorBg: '#FEE2E2',
+  error: '#B91C1C',
+  info: '#1D4ED8',
+  infoSoft: '#DBEAFE',
 };
 
-export const getTheme = (mode: ThemeMode) => mode === 'dark' ? dark : light;
+export const dark: typeof light = {
+  bg: '#0B1716',
+  surface: '#12211F',
+  soft: '#1A2E2B',
+  ink: '#E6F2EF',
+  muted: '#A3B8B3',
+  line: '#27433E',
+  primary: '#5EEAD4',
+  primaryText: '#042F2E',
+  primarySoft: '#134E4A',
+  accent: '#FDBA74',
+  accentText: '#431407',
+  accentSoft: '#431D0B',
+  hero: '#0A2E2A',
+  onHero: '#F0FDFA',
+  heroText: '#A7D8CF',
+  success: '#86EFAC',
+  successSoft: '#123A24',
+  warnBg: '#3A2E0B',
+  warn: '#FCD34D',
+  errorBg: '#451A1A',
+  error: '#FCA5A5',
+  info: '#93C5FD',
+  infoSoft: '#172554',
+};
+
+export const getTheme = (mode: ThemeMode) => (mode === 'dark' ? dark : light);
