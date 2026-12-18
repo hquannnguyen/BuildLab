@@ -1,11 +1,14 @@
 export const categories = ['cpu', 'board', 'memory', 'storage', 'psu'] as const;
 export type Category = typeof categories[number];
-export type Selection = Partial<Record<Category, string>>;
-export type RuleId = 'C01' | 'C02' | 'C03';
+export const optionalCategories = ['cooler', 'gpu', 'case'] as const;
+export type OptionalCategory = typeof optionalCategories[number];
+export type Selection = Partial<Record<Category | OptionalCategory, string>>;
+export type RuleId = 'C01' | 'C02' | 'C03' | 'C04' | 'C05' | 'C06';
+export const ruleIds: readonly RuleId[] = ['C01', 'C02', 'C03', 'C04', 'C05', 'C06'];
 
 export const categoryInfo = {
   cpu: { label: 'Bộ xử lý', short: 'CPU', icon: 'cpu-64-bit' },
-  board: { label: 'Bo mạch chủ', short: 'Mainboard', icon: 'expansion-card-variant' },
+  board: { label: 'Bo mạch chủ', short: 'Bo mạch', icon: 'expansion-card-variant' },
   memory: { label: 'Bộ nhớ RAM', short: 'RAM', icon: 'memory' },
   storage: { label: 'Ổ lưu trữ', short: 'SSD', icon: 'harddisk' },
   psu: { label: 'Bộ nguồn', short: 'PSU', icon: 'power-plug-outline' },
@@ -13,12 +16,14 @@ export const categoryInfo = {
 
 export type Part =
   | { id: string; category: 'cpu'; name: string; summary: string; socket: string; cores: number; tdp?: number }
-  | { id: string; category: 'board'; name: string; summary: string; socket: string; memory: string[]; interfaces: string[] }
+  | { id: string; category: 'board'; name: string; summary: string; socket: string; formFactor: BoardFormFactor; memory: string[]; interfaces: string[] }
   | { id: string; category: 'memory'; name: string; summary: string; memoryType: string; capacity: string }
   | { id: string; category: 'storage'; name: string; summary: string; storageInterface: string; capacity: string; format: string }
   | { id: string; category: 'psu'; name: string; summary: string; watts: number };
 
-export const catalogVersion = 'sample-1';
+export type BoardFormFactor = 'ATX' | 'microATX' | 'Mini-ITX';
+
+export const catalogVersion = 'sample-2';
 export const parts: readonly Part[] = [
   // CPUs
   { id: 'CPU_A', category: 'cpu', name: 'CPU Alder A', socket: 'LGA1700', cores: 6, tdp: 65, summary: 'CPU mẫu dùng socket LGA1700. So mã socket với bo mạch trước khi lắp.' },
@@ -29,12 +34,12 @@ export const parts: readonly Part[] = [
   { id: 'CPU_R5_7600', category: 'cpu', name: 'AMD Ryzen 5 7600', socket: 'AM5', cores: 6, tdp: 65, summary: 'CPU AMD thế hệ mới dùng socket AM5 (chân LGA) và chỉ chạy với bo mạch AM5 hỗ trợ DDR5.' },
 
   // Motherboards
-  { id: 'BOARD_ATLAS4', category: 'board', name: 'Board Atlas 4', socket: 'LGA1700', memory: ['DDR4'], interfaces: ['SATA', 'NVMe'], summary: 'Bo mạch LGA1700 dùng bộ nhớ DDR4. Cấu hình mẫu hỗ trợ cả SATA và NVMe.' },
-  { id: 'BOARD_MSI_B660M', category: 'board', name: 'MSI PRO B660M-A DDR4', socket: 'LGA1700', memory: ['DDR4'], interfaces: ['SATA', 'NVMe'], summary: 'Bo mạch microATX dùng Intel B660, 4 khe DDR4 (ưu tiên DIMMA2), 2 khe M.2 và PCI_E1 x16.' },
-  { id: 'BOARD_ORION5', category: 'board', name: 'Board Orion 5', socket: 'LGA1700', memory: ['DDR5'], interfaces: ['NVMe'], summary: 'Bo mạch LGA1700 dùng bộ nhớ DDR5 và hỗ trợ ổ NVMe trong bộ dữ liệu mẫu.' },
-  { id: 'BOARD_CEDAR', category: 'board', name: 'Board Cedar', socket: 'AM4', memory: ['DDR4'], interfaces: ['SATA'], summary: 'Bo mạch AM4 với khe DDR4 và giao tiếp SATA trong bài học.' },
-  { id: 'BOARD_ASUS_B550M', category: 'board', name: 'ASUS Prime B550M-A', socket: 'AM4', memory: ['DDR4'], interfaces: ['SATA', 'NVMe'], summary: 'Bo mạch AM4 hỗ trợ CPU Ryzen 5000, RAM DDR4 và đầy đủ khe M.2 NVMe lẫn cổng SATA.' },
-  { id: 'BOARD_MSI_B650M', category: 'board', name: 'MSI B650M Gaming Plus', socket: 'AM5', memory: ['DDR5'], interfaces: ['SATA', 'NVMe'], summary: 'Bo mạch AM5 thế hệ mới dành riêng cho CPU Ryzen 7000 và RAM DDR5.' },
+  { id: 'BOARD_ATLAS4', category: 'board', formFactor: 'ATX', name: 'Board Atlas 4', socket: 'LGA1700', memory: ['DDR4'], interfaces: ['SATA', 'NVMe'], summary: 'Bo mạch LGA1700 dùng bộ nhớ DDR4. Cấu hình mẫu hỗ trợ cả SATA và NVMe.' },
+  { id: 'BOARD_MSI_B660M', category: 'board', formFactor: 'microATX', name: 'MSI PRO B660M-A DDR4', socket: 'LGA1700', memory: ['DDR4'], interfaces: ['SATA', 'NVMe'], summary: 'Bo mạch microATX dùng Intel B660, 4 khe DDR4 (ưu tiên DIMMA2), 2 khe M.2 và PCI_E1 x16.' },
+  { id: 'BOARD_ORION5', category: 'board', formFactor: 'ATX', name: 'Board Orion 5', socket: 'LGA1700', memory: ['DDR5'], interfaces: ['NVMe'], summary: 'Bo mạch LGA1700 dùng bộ nhớ DDR5 và hỗ trợ ổ NVMe trong bộ dữ liệu mẫu.' },
+  { id: 'BOARD_CEDAR', category: 'board', formFactor: 'microATX', name: 'Board Cedar', socket: 'AM4', memory: ['DDR4'], interfaces: ['SATA'], summary: 'Bo mạch AM4 với khe DDR4 và giao tiếp SATA trong bài học.' },
+  { id: 'BOARD_ASUS_B550M', category: 'board', formFactor: 'microATX', name: 'ASUS Prime B550M-A', socket: 'AM4', memory: ['DDR4'], interfaces: ['SATA', 'NVMe'], summary: 'Bo mạch AM4 hỗ trợ CPU Ryzen 5000, RAM DDR4 và đầy đủ khe M.2 NVMe lẫn cổng SATA.' },
+  { id: 'BOARD_MSI_B650M', category: 'board', formFactor: 'microATX', name: 'MSI B650M Gaming Plus', socket: 'AM5', memory: ['DDR5'], interfaces: ['SATA', 'NVMe'], summary: 'Bo mạch AM5 thế hệ mới dành riêng cho CPU Ryzen 7000 và RAM DDR5.' },
 
   // Memory
   { id: 'RAM_D4', category: 'memory', name: 'Memory 16 D4', memoryType: 'DDR4', capacity: '16 GB', summary: 'Thanh RAM DDR4. Hãy ghép với bo mạch có danh sách hỗ trợ DDR4.' },
@@ -124,6 +129,8 @@ export type ExtraPart =
       summary: string;
       coolerType: 'Tản khí' | 'Tản tháp đôi' | 'Tản nước AIO';
       socketSupport: string;
+      sockets: string[];
+      maxTdp: number;
       header: string;
       tdpRating: string;
       variant: 'stock' | 'tower' | 'aio';
@@ -145,6 +152,7 @@ export type ExtraPart =
       name: string;
       summary: string;
       formFactor: string;
+      formFactors: BoardFormFactor[];
       detailSpec: string;
       variant: 'case' | 'fan';
     }
@@ -169,6 +177,8 @@ export const extraParts: ExtraPart[] = [
       'Tản khí đi kèm CPU tầm phổ thông, dùng đế nhôm tiếp xúc keo tản nhiệt sẵn và quạt hướng xuống mặt bo mạch. Dây 4-pin PWM cắm vào chân CPU_FAN1.',
     coolerType: 'Tản khí',
     socketSupport: 'LGA1700',
+    sockets: ['LGA1700'],
+    maxTdp: 95,
     header: 'CPU_FAN1 (4-pin PWM)',
     tdpRating: '65–95 W',
     variant: 'stock',
@@ -181,6 +191,8 @@ export const extraParts: ExtraPart[] = [
       'Gồm 6 ống đồng dẫn nhiệt nối từ mặt đế lên hai khối lá nhôm lớn kèm 2 quạt 120mm đẩy gió ra phía sau vỏ. Cần kiểm tra chiều cao tản và độ cấn thanh RAM cao.',
     coolerType: 'Tản tháp đôi',
     socketSupport: 'LGA1700 / AM4 / AM5',
+    sockets: ['LGA1700', 'AM4', 'AM5'],
+    maxTdp: 220,
     header: 'CPU_FAN1 (4-pin PWM + Splitter)',
     tdpRating: '220 W',
     variant: 'tower',
@@ -193,6 +205,8 @@ export const extraParts: ExtraPart[] = [
       'Gồm block bơm áp trực tiếp lên CPU nối qua hai ống dẫn tới két nước (Radiator) 240mm gắn ở nóc vỏ. Dây bơm cắm vào PUMP_FAN1, hai quạt radiator cắm vào CPU_FAN1.',
     coolerType: 'Tản nước AIO',
     socketSupport: 'LGA1700 / AM4 / AM5',
+    sockets: ['LGA1700', 'AM4', 'AM5'],
+    maxTdp: 250,
     header: 'PUMP_FAN1 + CPU_FAN1',
     tdpRating: '250 W',
     variant: 'aio',
@@ -228,7 +242,19 @@ export const extraParts: ExtraPart[] = [
     summary:
       'Khung vỏ máy chuẩn ATX/microATX có mặt lưới thoáng khí phía trước, khoang riêng cho bộ nguồn ở đáy và khay lắp trụ đồng (Standoff). Cần kiểm tra vị trí standoff khớp lỗ ốc mainboard trước khi siết vít.',
     formFactor: 'ATX / microATX / Mini-ITX',
+    formFactors: ['ATX', 'microATX', 'Mini-ITX'],
     detailSpec: 'Tản ≤ 165 mm · GPU ≤ 330 mm',
+    variant: 'case',
+  },
+  {
+    id: 'CASE_ITX_MINI',
+    category: 'case',
+    name: 'Vỏ Case Mini-ITX Compact',
+    summary:
+      'Vỏ nhỏ gọn chỉ nhận bo mạch Mini-ITX. Tiết kiệm không gian nhưng không đủ chỗ cho bo mạch microATX hoặc ATX và hạn chế chiều cao tản nhiệt.',
+    formFactor: 'Mini-ITX',
+    formFactors: ['Mini-ITX'],
+    detailSpec: 'Tản ≤ 70 mm · GPU ≤ 240 mm',
     variant: 'case',
   },
   {
@@ -238,6 +264,7 @@ export const extraParts: ExtraPart[] = [
     summary:
       'Quạt tản nhiệt gắn khung trước (hút gió mát vào) hoặc mặt sau/nóc (thổi khí nóng ra). Quan sát mũi tên chỉ hướng gió khắc trên cạnh khung quạt và cắm dây 4-pin vào SYS_FAN1~2.',
     formFactor: '120 × 120 × 25 mm',
+    formFactors: [],
     detailSpec: 'SYS_FAN1~2 (4-pin PWM/DC)',
     variant: 'fan',
   },
@@ -301,20 +328,35 @@ export const isCategory = (value: unknown): value is Category =>
   typeof value === 'string' && categories.some((category) => category === value);
 export const isCatalogCategory = (value: unknown): value is CatalogCategory =>
   typeof value === 'string' && catalogCategories.some((category) => category === value);
-export const isRuleId = (value: unknown): value is RuleId => value === 'C01' || value === 'C02' || value === 'C03';
+export const isRuleId = (value: unknown): value is RuleId => ruleIds.some((id) => id === value);
+export const isOptionalCategory = (value: unknown): value is OptionalCategory =>
+  typeof value === 'string' && optionalCategories.some((category) => category === value);
+
+/** Parts offered for an optional builder slot (fans are accessories, not cases). */
+export const optionalChoices = (category: OptionalCategory): ExtraPart[] =>
+  extraParts.filter((part) => part.category === category && !(part.category === 'case' && part.variant === 'fan'));
 
 export const atlas: Selection = {
   cpu: 'CPU_A', board: 'BOARD_ATLAS4', memory: 'RAM_D4', storage: 'DRIVE_NVME', psu: 'PSU_550',
 };
 export const faultyMemory: Selection = { ...atlas, memory: 'RAM_D5' };
-export const selectionKey = (selection: Selection) => categories.map((key) => selection[key] ?? '').join('|');
+export const selectionKey = (selection: Selection) =>
+  [...categories, ...optionalCategories].map((key) => selection[key] ?? '').join('|');
 
 export function cleanSelection(value: unknown): Selection | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const selection: Selection = {};
   for (const [category, id] of Object.entries(value)) {
-    if (!isCategory(category) || typeof id !== 'string' || getPart(id)?.category !== category) return null;
-    selection[category] = id;
+    if (typeof id !== 'string') return null;
+    if (isCategory(category)) {
+      if (getPart(id)?.category !== category) return null;
+      selection[category] = id;
+    } else if (isOptionalCategory(category)) {
+      if (getCatalogPart(id)?.category !== category) return null;
+      selection[category] = id;
+    } else {
+      return null;
+    }
   }
   return selection;
 }
@@ -331,7 +373,7 @@ export function catalogSpecs(part: AnyPart): { label: string; value: string }[] 
         { label: 'Số nhân mẫu', value: String(part.cores) },
         ...(part.tdp ? [{ label: 'TDP tham chiếu', value: `${part.tdp} W` }] : []),
       ];
-    case 'board': return [{ label: 'Socket', value: part.socket }, { label: 'RAM hỗ trợ', value: part.memory.join(', ') }, { label: 'Lưu trữ', value: part.interfaces.join(', ') }];
+    case 'board': return [{ label: 'Socket', value: part.socket }, { label: 'RAM hỗ trợ', value: part.memory.join(', ') }, { label: 'Lưu trữ', value: part.interfaces.join(', ') }, { label: 'Kích thước', value: part.formFactor }];
     case 'memory': return [{ label: 'Thế hệ', value: part.memoryType }, { label: 'Dung lượng', value: part.capacity }];
     case 'storage': return [{ label: 'Giao tiếp', value: part.storageInterface }, { label: 'Dung lượng', value: part.capacity }, { label: 'Dạng ổ', value: part.format }];
     case 'psu': return [{ label: 'Công suất', value: `${part.watts} W` }];

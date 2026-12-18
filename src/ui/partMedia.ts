@@ -176,7 +176,7 @@ export function getLessonVisual(key: LessonVisualKey): LessonVisual {
 
 function keyFor(part: AnyPart): PhotoKey | null {
   switch (part.category) {
-    case 'cpu': return part.socket === 'AM4' ? 'amd' : 'intel';
+    case 'cpu': return part.socket === 'AM4' || part.socket === 'AM5' ? 'amd' : 'intel';
     case 'board': return 'board';
     case 'memory': return part.memoryType === 'DDR5' ? 'ddr5' : 'ddr4';
     case 'storage': return part.storageInterface === 'SATA' ? 'sata' : 'nvme';

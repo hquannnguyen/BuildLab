@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useProgress } from '../../src/data/progress';
 import { assemblyLesson } from '../../src/domain/assembly';
-import { canAssemble, evaluate, resumeStep, stepById, steps, unmet } from '../../src/domain/learning';
+import { canAssemble, conflictMessage, evaluate, resumeStep, stepById, steps, unmet } from '../../src/domain/learning';
 import type { StepId } from '../../src/domain/learning';
 import { useI18n } from '../../src/ui/i18n';
 import { WorkshopScene } from '../../src/ui/LabViewport';
@@ -14,7 +14,7 @@ export default function Assembly() {
   const { id, step } = useLocalSearchParams<{ id: string; step?: string }>();
   const router = useRouter();
   const { state, saveBuild } = useProgress();
-  const { t, stepTitle } = useI18n();
+  const { t, stepTitle, locale } = useI18n();
   const build = state.builds.find((item) => item.id === id);
   const [selected, setSelected] = useState<StepId | undefined>(() => {
     const requested = stepById(step)?.id;
@@ -46,7 +46,7 @@ export default function Assembly() {
         {conflicts.map((conflict) => (
           <Card key={conflict.ruleId}>
             <Chip tone="error">{conflict.ruleId}</Chip>
-            <Txt>{conflict.message}</Txt>
+            <Txt>{conflictMessage(conflict, locale)}</Txt>
           </Card>
         ))}
       </Screen>
@@ -70,7 +70,7 @@ export default function Assembly() {
       {/* 7-Segment Horizontal Step Bar + Summary */}
       <Card style={{ gap: 10 }}>
         <View style={styles.spread}>
-          <Chip tone="success">{t('assembly.compatChip')}</Chip>
+          <Chip tone="success">{t('assembly.compatChip', { n: evaluate(build.selection).length })}</Chip>
           <Txt kind="mono" color={c.primary}>
             {t('assembly.stepsDone', { done: count, total: steps.length })}
           </Txt>

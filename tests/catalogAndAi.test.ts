@@ -70,7 +70,7 @@ test('power advisory warns on high-TDP CPU paired with 450W PSU and summarizeBui
   assert.match(advisory!.message, /650W/);
 
   const okSummary = summarizeBuildAi({ ...tight, psu: 'PSU_750' });
-  assert.match(okSummary, /3\/3 quy tắc tương thích/);
+  assert.match(okSummary, /4\/4 quy tắc tương thích/);
 });
 
 test('catalog includes coolers, GPUs, case/fans, and cables with specs while preserving core build rules', () => {

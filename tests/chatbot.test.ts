@@ -46,7 +46,7 @@ test('chatbot diagnoses active build compatibility, power advisory, and guided p
     updatedAt: 2000,
   };
   const okReply = answerChatOffline('Kiểm tra cấu hình của tôi', { activeBuild: readyBuild });
-  assert.match(okReply.text, /3\/3 quy tắc/);
+  assert.match(okReply.text, /4\/4 quy tắc/);
   assert.match(okReply.text, /1\/7 bước/);
   assert.equal(okReply.actions[0]?.pathname, '/assembly/[id]');
 

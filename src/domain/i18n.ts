@@ -128,7 +128,7 @@ export const vi = {
   'part.inBuildChip': 'Đang dùng trong build',
   'part.compatChip': 'Tương thích build',
   'part.conflictChip': 'Xung đột build hiện tại',
-  'part.specBanner': 'Thông số có dấu ✓ được dùng trong 3 quy tắc kiểm tra tương thích.',
+  'part.specBanner': 'Thông số có dấu ✓ được dùng trong các quy tắc kiểm tra tương thích.',
   'part.view3d': 'Xem mô hình 3D',
   'part.hide3d': 'Ẩn mô hình 3D',
   'part.model3dChip': 'Mô hình 3D xoay 360°',
@@ -187,6 +187,10 @@ export const vi = {
   'build.reviewBtn': 'Xem lại',
   'build.saveResetBtn': 'Lưu và đặt lại tiến độ',
   'build.pendingShort': 'Chưa đủ',
+  'build.optionalHeading': "Tùy chọn nâng cao",
+  'build.optionalHint': "Thêm tản nhiệt, card đồ họa hoặc vỏ để kiểm tra tản–socket (C05), kích thước vỏ (C06) và công suất nguồn theo GPU (C04).",
+  'build.optionalNone': "Không dùng",
+  'build.optionalAdd': "Thêm",
   'build.passShort': 'Đạt',
 
   'tutor.conflictChip': 'Xung đột {ruleId}',
@@ -217,7 +221,7 @@ export const vi = {
   'assembly.openList': 'Mở danh sách',
   'assembly.eyebrow': 'BƯỚC {step}/{total} · {name}',
   'assembly.doneTitle': 'Hoàn tất lắp ráp',
-  'assembly.compatChip': 'Tương thích 3/3',
+  'assembly.compatChip': 'Tương thích {n}/{n}',
   'assembly.stepsDone': '{done}/{total} bước hoàn thành',
   'assembly.lockedChip': 'Đang khóa',
   'assembly.completeFirst': 'Hoàn thành trước {missing}.',
@@ -277,7 +281,7 @@ export const vi = {
   'chat.subtitle': 'Hỏi đáp phần cứng & lắp PC 3D',
   'chat.refreshA11y': 'Làm mới hội thoại',
   'chat.closeA11y': 'Thu gọn cửa sổ chat',
-  'chat.readyShort': 'Đạt 3/3 ({done}/7 bước)',
+  'chat.readyShort': 'Đạt {n}/{n} ({done}/7 bước)',
   'chat.checkingShort': 'Đang kiểm tra',
   'chat.checkNow': 'Kiểm tra ngay',
   'chat.checkNowQuestion': 'Cấu hình hiện tại của tôi ổn chưa?',
@@ -285,7 +289,7 @@ export const vi = {
   'chat.aiSource': 'AI Server',
   'chat.thinking': 'Đang trả lời...',
   'chat.inputA11y': 'Nhập câu hỏi về phần cứng hoặc lắp ráp PC',
-  'chat.placeholder': 'Hỏi về linh kiện, C01–C03, Bài 3/4...',
+  'chat.placeholder': 'Hỏi về linh kiện, C01–C06, Bài 3/4...',
   'chat.sendA11y': 'Gửi câu hỏi',
   'chat.footerNote': 'Kết luận từ quy tắc cục bộ · Hoạt động cả khi offline',
   'chat.openLabel': 'Mở Trợ giảng AI',
@@ -519,6 +523,10 @@ export const en: Record<TranslationKey, string> = {
   'build.reviewBtn': 'Review',
   'build.saveResetBtn': 'Save & reset progress',
   'build.pendingShort': 'Pending',
+  'build.optionalHeading': "Advanced options",
+  'build.optionalHint': "Add a cooler, graphics card or case to check cooler fit (C05), case size (C06) and PSU wattage with the GPU (C04).",
+  'build.optionalNone': "Not used",
+  'build.optionalAdd': "Add",
   'build.passShort': 'Pass',
 
   'tutor.conflictChip': 'Conflict {ruleId}',
@@ -549,7 +557,7 @@ export const en: Record<TranslationKey, string> = {
   'assembly.openList': 'Open builds',
   'assembly.eyebrow': 'STEP {step}/{total} · {name}',
   'assembly.doneTitle': 'Assembly complete',
-  'assembly.compatChip': '3/3 Compatible',
+  'assembly.compatChip': '{n}/{n} Compatible',
   'assembly.stepsDone': '{done}/{total} steps done',
   'assembly.lockedChip': 'Locked',
   'assembly.completeFirst': 'Complete {missing} first.',
@@ -609,7 +617,7 @@ export const en: Record<TranslationKey, string> = {
   'chat.subtitle': 'Hardware Q&A & 3D PC assembly',
   'chat.refreshA11y': 'Reset conversation',
   'chat.closeA11y': 'Collapse chat window',
-  'chat.readyShort': '3/3 pass ({done}/7 steps)',
+  'chat.readyShort': '{n}/{n} pass ({done}/7 steps)',
   'chat.checkingShort': 'Reviewing build',
   'chat.checkNow': 'Check now',
   'chat.checkNowQuestion': 'Is my current PC build compatible?',
@@ -617,7 +625,7 @@ export const en: Record<TranslationKey, string> = {
   'chat.aiSource': 'AI Server',
   'chat.thinking': 'Thinking...',
   'chat.inputA11y': 'Ask a question about PC hardware or assembly',
-  'chat.placeholder': 'Ask about parts, C01–C03, Lab 3/4...',
+  'chat.placeholder': 'Ask about parts, C01–C06, Lab 3/4...',
   'chat.sendA11y': 'Send question',
   'chat.footerNote': 'Grounded in local hardware rules · Works offline too',
   'chat.openLabel': 'Open AI Assistant',
@@ -706,6 +714,9 @@ const enRules: Record<RuleId, string> = {
   C01: 'CPU Socket',
   C02: 'RAM Generation',
   C03: 'Storage Interface',
+  C04: 'PSU Wattage',
+  C05: 'Cooler Support',
+  C06: 'Case Size',
 };
 
 export function ruleLabel(locale: Locale, ruleId: RuleId): string {
@@ -742,6 +753,21 @@ const enScenarios: Record<string, { title: string; prompt: string; difficulty: s
     prompt: 'Pick a replacement storage drive compatible with Board Cedar.',
     difficulty: 'Applied',
   },
+  power: {
+    title: 'Underpowered PSU',
+    prompt: 'The i7 CPU and a 220 W graphics card need a stronger supply. Pick a suitable replacement PSU.',
+    difficulty: 'Advanced',
+  },
+  cooler: {
+    title: 'Cooler Socket Mismatch',
+    prompt: 'The Ryzen CPU uses socket AM4. Pick a replacement cooler that supports this socket.',
+    difficulty: 'Advanced',
+  },
+  case: {
+    title: 'Case Too Small for the Board',
+    prompt: 'The microATX board does not fit. Which component creates the size error?',
+    difficulty: 'Advanced',
+  },
 };
 
 export function scenarioTitle(locale: Locale, scenarioId: string): string {
@@ -758,6 +784,7 @@ export function scenarioDifficulty(locale: Locale, difficulty: string): string {
   if (locale === 'vi') return difficulty;
   if (difficulty === 'Cơ bản') return 'Basic';
   if (difficulty === 'Vận dụng') return 'Applied';
+  if (difficulty === 'Nâng cao') return 'Advanced';
   return difficulty;
 }
 

@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useProgress } from '../../src/data/progress';
+import { categories } from '../../src/domain/catalog';
 import { canAssemble, resumeStep, steps } from '../../src/domain/learning';
 import type { Build } from '../../src/domain/learning';
 import { useI18n } from '../../src/ui/i18n';
@@ -80,7 +81,7 @@ export default function Builds() {
         <View style={styles.stack}>
           {state.builds.map((build) => {
             const compatible = canAssemble(build.selection);
-            const pickedCount = Object.keys(build.selection).length;
+            const pickedCount = categories.filter((key) => build.selection[key]).length;
             return (
               <Card key={build.id} style={{ gap: 12 }}>
                 <View style={styles.spread}>

@@ -54,3 +54,23 @@ test('first-attempt accuracy handles an empty history and the worked 1-of-2 exam
     { scenarioId: 'storage', partId: 'DRIVE_SATA', correct: true, createdAt: 2 },
   ]), { correct: 1, total: 2, percentage: 50 });
 });
+
+test('English locale explains conflicts, power and build reviews without Vietnamese text', async () => {
+  const { evaluate, detailedExplanation, localExplanation, summarizeBuildAi, evaluatePowerAdvisory, conflictMessage, stepText, steps } = await import('../src/domain/learning.ts');
+  const { faultyMemory, atlas } = await import('../src/domain/catalog.ts');
+  const vietnamese = /[ạảãàáâậầấẩẫăắằẵặẳẹẻẽèéêếềểễệỉĩịọỏõòóôộồốổỗơớờởỡợụủũùúưứừửữựỳỵỷỹđ]/i;
+  const conflict = evaluate(faultyMemory).find((entry) => entry.status === 'conflict');
+  assert.ok(conflict && conflict.status === 'conflict');
+  for (const mode of ['explain', 'hint', 'consequence', 'board_alt'] as const) {
+    assert.doesNotMatch(detailedExplanation(conflict, faultyMemory, mode, 'en'), vietnamese);
+  }
+  assert.doesNotMatch(localExplanation(conflict, faultyMemory, 'explain', 'en'), vietnamese);
+  assert.doesNotMatch(localExplanation(conflict, faultyMemory, 'hint', 'en'), vietnamese);
+  assert.doesNotMatch(conflictMessage(conflict, 'en'), vietnamese);
+  assert.doesNotMatch(summarizeBuildAi(faultyMemory, 'en'), vietnamese);
+  assert.doesNotMatch(summarizeBuildAi(atlas, 'en'), vietnamese);
+  assert.doesNotMatch(summarizeBuildAi({}, 'en'), vietnamese);
+  assert.doesNotMatch(evaluatePowerAdvisory(atlas, 'en')?.message ?? '', vietnamese);
+  for (const item of steps) assert.doesNotMatch(`${stepText(item.id, 'en').action} ${stepText(item.id, 'en').note}`, vietnamese);
+  assert.equal(conflictMessage(conflict), conflict.message);
+});

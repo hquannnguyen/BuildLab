@@ -13,7 +13,9 @@ import {
   evaluatePowerAdvisory,
   resumeStep,
   ruleLabels,
+  scenarios,
   stepById,
+  stepText,
   steps,
   summarizeBuildAi,
 } from './learning.ts';
@@ -294,13 +296,13 @@ function replyActiveBuildOrRules(q: string, context?: ChatContext): ChatReply | 
       };
     }
 
-    const summary = summarizeBuildAi(build.selection);
+    const summary = summarizeBuildAi(build.selection, locale);
     const next = resumeStep(build.completed);
     const checks = evaluate(build.selection);
     const conflicts = checks.filter((c): c is Conflict => c.status === 'conflict');
 
     if (locale === 'en') {
-      const power = evaluatePowerAdvisory(build.selection);
+      const power = evaluatePowerAdvisory(build.selection, locale);
       const cpu = getPart(build.selection.cpu);
       const psu = getPart(build.selection.psu);
       const conflictLines = conflicts.length
@@ -346,13 +348,16 @@ function replyActiveBuildOrRules(q: string, context?: ChatContext): ChatReply | 
     if (locale === 'en') {
       return {
         source: 'local',
-        topic: '3 Compatibility Rules & PSU Advisory',
+        topic: '6 Compatibility Rules',
         text: [
-          'BuildLab validates builds using 3 core compatibility rules and 1 PSU wattage advisory:',
+          'BuildLab validates builds with 3 core rules, a PSU wattage rule and 2 optional rules for cooler and case:',
           `• C01 (${ruleLabel('en', 'C01')}): CPU socket must exactly match Motherboard socket (LGA1700, AM4, or AM5).`,
           `• C02 (${ruleLabel('en', 'C02')}): RAM type (DDR4 or DDR5) must be supported by the Motherboard.`,
           `• C03 (${ruleLabel('en', 'C03')}): Storage interface (NVMe or SATA) must match an available port/slot on the Motherboard.`,
-          '• PSU Advisory: High-TDP CPUs (>= 120W, e.g. Core i7-13700K) paired with < 650W PSUs trigger a 650W–750W+ upgrade recommendation.',
+          `• C04 (${ruleLabel('en', 'C04')}): PSU wattage must cover CPU + GPU + about 150 W for the system, plus 30% headroom.`,
+          `• C05 (${ruleLabel('en', 'C05')}, optional): the cooler must support the CPU socket and its TDP.`,
+          `• C06 (${ruleLabel('en', 'C06')}, optional): the case must accept the motherboard form factor (ATX, microATX, Mini-ITX).`,
+          '• PSU Advisory: High-TDP CPUs (>= 120W, e.g. Core i7-13700K) paired with < 650W PSUs also trigger a 650W–750W+ upgrade recommendation.',
         ].join('\n'),
         suggestions: ['Is my current PC build compatible?', 'NVMe M.2 vs 2.5" SATA SSD vs HDD?'],
         actions: [
@@ -364,12 +369,15 @@ function replyActiveBuildOrRules(q: string, context?: ChatContext): ChatReply | 
     }
     return {
       source: 'local',
-      topic: '3 Quy tắc kiểm tra tương thích & PSU',
+      topic: '6 Quy tắc kiểm tra tương thích',
       text: [
-        'BuildLab kiểm tra cấu hình theo 3 quy tắc cốt lõi và 1 khuyến nghị công suất:',
+        'BuildLab kiểm tra cấu hình theo 3 quy tắc cốt lõi, 1 quy tắc công suất nguồn và 2 quy tắc tùy chọn cho tản nhiệt, vỏ máy:',
         `• C01 (${ruleLabels.C01}): Socket CPU phải khớp đúng Socket của Bo mạch chủ (LGA1700, AM4 hoặc AM5).`,
         `• C02 (${ruleLabels.C02}): Thế hệ RAM (DDR4 hoặc DDR5) phải nằm trong danh sách RAM bo mạch hỗ trợ.`,
         `• C03 (${ruleLabels.C03}): Giao tiếp ổ lưu trữ (NVMe hoặc SATA) phải tương thích cổng/khe trên bo mạch.`,
+        `• C04 (${ruleLabels.C04}): Công suất nguồn phải đủ cho CPU + GPU + khoảng 150W cho hệ thống, cộng 30% dự phòng.`,
+        `• C05 (${ruleLabels.C05}, tùy chọn): Tản nhiệt phải hỗ trợ socket và mức TDP của CPU.`,
+        `• C06 (${ruleLabels.C06}, tùy chọn): Vỏ máy phải nhận đúng chuẩn bo mạch (ATX, microATX, Mini-ITX).`,
         '• Khuyến nghị PSU: CPU có TDP >= 120W (như Core i7-13700K) kết hợp nguồn dưới 650W sẽ được cảnh báo để nâng lên 650W–750W.',
       ].join('\n'),
       suggestions: ['Cấu hình hiện tại của tôi ổn chưa?', 'DDR4 và DDR5 khác nhau gì?'],
@@ -404,6 +412,24 @@ function replyAssemblyOrder(q: string, context?: ChatContext): ChatReply | null 
   const stepMatch = q.match(/\bs0([1-7])\b/);
   if (stepMatch) {
     const step = stepById(`S0${stepMatch[1]}`);
+    if (step && locale === 'en') {
+      const reqNames = step.requires.length
+        ? step.requires.map((r) => `${r} (${stepTitle('en', r)})`).join(', ')
+        : 'None (starting step)';
+      const text = stepText(step.id, 'en');
+      return {
+        source: 'local',
+        topic: `Step ${step.id} details: ${stepTitle('en', step.id)}`,
+        text: [
+          `${step.id} — ${stepTitle('en', step.id)}:`,
+          `• Prerequisites to unlock: ${reqNames}.`,
+          `• What to do: ${text.action}`,
+          `• Technical note: ${text.note}`,
+        ].join('\n'),
+        suggestions: ['What is the standard order of the 7 assembly steps?', 'Why install the motherboard before the PSU?'],
+        actions: context?.activeBuild ? [activeBuildAction(context.activeBuild, locale)] : [{ label: 'Open the process diagram', pathname: '/theory' }],
+      };
+    }
     if (step) {
       const reqNames = step.requires.length
         ? step.requires.map((r) => `${r} (${stepById(r)?.title ?? r})`).join(', ')
@@ -723,26 +749,26 @@ function replyTheoryTopic(q: string): ChatReply | null {
           ...bestSec.bullets.slice(0, 3).map((b) => `• ${b}`),
           `• Lưu ý lỗi thường gặp: ${bestMod.commonMistake}`,
         ].join('\n'),
-        suggestions: ['Thứ tự 7 bước lắp ráp chuẩn là gì?', 'Làm Quizz 10 câu ở đâu?'],
+        suggestions: ['Thứ tự 7 bước lắp ráp chuẩn là gì?', 'Làm Quiz 10 câu ở đâu?'],
         actions: [{ label: 'Mở Lý thuyết & Sơ đồ MSI', pathname: '/theory' }],
       };
     }
   }
 
-  if (hasAny(q, ['quizz', 'quiz', 'trac nghiem', '70%', 'luyen tap', 'do chinh xac', 'lan dau'])) {
+  if (hasAny(q, ['quiz', 'trac nghiem', '70%', 'luyen tap', 'do chinh xac', 'lan dau'])) {
     return {
       source: 'local',
-      topic: 'Luyện tập tìm lỗi & Quizz lý thuyết',
+      topic: 'Luyện tập tìm lỗi & Quiz lý thuyết',
       text: [
         'BuildLab có hai hình thức ôn luyện & chấm điểm:',
-        `• Luyện tập tìm lỗi (/practice): 3 tình huống sửa lỗi (Sai RAM C02, CPU sai socket C01, Sai giao tiếp ổ C03). Chỉ lần nộp ĐẦU TIÊN được lưu vào SQLite (first_attempts) để tính % chính xác trung thực.`,
-        `• Quizz lý thuyết (/theory): Bộ ${theoryQuiz.length} câu hỏi trắc nghiệm bao phủ phần cứng & quy trình an toàn, đạt từ 70% (7/10 câu) trở lên.`,
+        `• Luyện tập tìm lỗi (/practice): ${scenarios.length} tình huống sửa lỗi (RAM C02, socket C01, giao tiếp ổ C03, nguồn C04, tản C05, vỏ C06). Chỉ lần nộp ĐẦU TIÊN được lưu vào SQLite (first_attempts) để tính % chính xác trung thực.`,
+        `• Quiz lý thuyết (/theory): Bộ ${theoryQuiz.length} câu hỏi trắc nghiệm bao phủ phần cứng & quy trình an toàn, đạt từ 70% (7/10 câu) trở lên.`,
         `• Quy trình chuẩn cũng có sơ đồ ${assemblyProcessSteps.length} bước trải trên 4 giai đoạn.`,
       ].join('\n'),
       suggestions: ['Cấu hình hiện tại của tôi ổn chưa?', 'Quy tắc C01, C02, C03 là gì?'],
       actions: [
         { label: 'Mở Luyện tập tìm lỗi', pathname: '/practice' },
-        { label: 'Làm Quizz 10 câu', pathname: '/theory' },
+        { label: 'Làm Quiz 10 câu', pathname: '/theory' },
       ],
     };
   }
@@ -758,7 +784,7 @@ export function answerChatOffline(question: string, context?: ChatContext): Chat
       return {
         source: 'local',
         topic: 'BuildLab Assistant',
-        text: 'Ask a question about PC hardware, compatibility rules C01–C03, assembly order, or tap one of the quick suggestions below.',
+        text: 'Ask a question about PC hardware, compatibility rules C01–C06, assembly order, or tap one of the quick suggestions below.',
         suggestions: [...defaultQuickPromptsEn.slice(0, 4)],
         actions: [],
       };
@@ -766,7 +792,7 @@ export function answerChatOffline(question: string, context?: ChatContext): Chat
     return {
       source: 'local',
       topic: 'Trợ giảng BuildLab',
-      text: 'Bạn hãy nhập câu hỏi về linh kiện PC, lỗi tương thích C01–C03, thứ tự lắp ráp hoặc chọn một gợi ý bên dưới nhé.',
+      text: 'Bạn hãy nhập câu hỏi về linh kiện PC, lỗi tương thích C01–C06, thứ tự lắp ráp hoặc chọn một gợi ý bên dưới nhé.',
       suggestions: [...defaultQuickPrompts.slice(0, 4)],
       actions: [],
     };
@@ -840,7 +866,7 @@ export function answerChatOffline(question: string, context?: ChatContext): Chat
             'Bạn thử hỏi cụ thể hơn theo một trong các chủ đề sau:',
             '• Kiểm tra cấu hình hiện tại, xung đột C01/C02/C03 hoặc chọn công suất PSU.',
             '• Giải thích linh kiện Bài 3 (VD: Pin CMOS, Cổng IDE, Northbridge, Southbridge, Rear I/O, HDD/SSD) hoặc Tản nước Custom Bài 4.',
-            '• Thứ tự lắp ráp S01–S07, chân cắm JFP1, DIMMA2 hoặc quy tắc Quizz/Luyện tập.',
+            '• Thứ tự lắp ráp S01–S07, chân cắm JFP1, DIMMA2 hoặc quy tắc Quiz/Luyện tập.',
           ].join('\n'),
           suggestions: [...defaultQuickPrompts.slice(0, 4)],
           actions: [

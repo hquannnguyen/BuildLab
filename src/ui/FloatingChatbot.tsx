@@ -16,7 +16,7 @@ import { useProgress } from '../data/progress';
 import { catalogVersion } from '../domain/catalog';
 import { answerChatOffline, quickPromptsForLocale } from '../domain/chatbot';
 import type { ChatAction, ChatReply } from '../domain/chatbot';
-import { canAssemble } from '../domain/learning';
+import { canAssemble, evaluate } from '../domain/learning';
 import { useI18n } from './i18n';
 import { Button, Card, Chip, Glyph, Txt, styles, useColors } from './kit';
 
@@ -294,7 +294,7 @@ export function ChatbotPanel({
             <Txt kind="small" color={c.primaryText} style={{ fontSize: 12, flexShrink: 1 }}>
               {activeBuild.name} ·{' '}
               {canAssemble(activeBuild.selection)
-                ? t('chat.readyShort', { done: activeBuild.completed.length })
+                ? t('chat.readyShort', { n: evaluate(activeBuild.selection).length, done: activeBuild.completed.length })
                 : t('chat.checkingShort')}
             </Txt>
             <Pressable
@@ -555,9 +555,9 @@ export function FloatingChatbot() {
           position: 'absolute',
           right: rightOffset,
           bottom: bottomOffset,
-          width: 56,
-          height: 56,
-          borderRadius: 28,
+          width: 48,
+          height: 48,
+          borderRadius: 24,
           backgroundColor: c.primary,
           borderWidth: 2,
           borderColor: c.surface,

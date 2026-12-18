@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { env } from 'node:process';
+import { pathToFileURL } from 'node:url';
 import { catalogVersion, cleanSelection, isRuleId } from '../src/domain/catalog.ts';
 import { answerChatOffline } from '../src/domain/chatbot.ts';
 import {
@@ -69,7 +70,9 @@ function allowOrigin(request: IncomingMessage, response: ServerResponse) {
   return true;
 }
 
-async function askModel(facts: object, systemPrompt: string): Promise<string | null> {
+type Locale = 'vi' | 'en';
+
+async function askModel(facts: object, systemPrompt: string, locale: Locale = 'vi'): Promise<string | null> {
   if (!endpoint || !apiKey || !model) return null;
   try {
     const result = await fetch(endpoint, {
@@ -78,7 +81,7 @@ async function askModel(facts: object, systemPrompt: string): Promise<string | n
       body: JSON.stringify({
         model,
         messages: [
-          { role: 'system', content: systemPrompt },
+          { role: 'system', content: locale === 'en' ? `${systemPrompt} Respond in English instead of Vietnamese.` : systemPrompt },
           { role: 'user', content: JSON.stringify(facts) },
         ],
       }),
@@ -100,7 +103,7 @@ const reviewPrompt =
 const chatPrompt =
   'Bạn là Trợ giảng kỹ thuật BuildLab cho sinh viên học lắp ráp PC. Chỉ trả lời dựa trên dữ kiện ứng dụng được cung cấp (tài liệu tham chiếu, cấu hình đang chọn nếu có và câu trả lời nền). Trả lời tiếng Việt chính xác, thân thiện, ngắn gọn (tối đa 6 dòng gạch đầu dòng). Không tự bịa mã linh kiện hoặc bước ngoài dữ liệu.';
 
-const server = createServer(async (request, response) => {
+export const server = createServer(async (request, response) => {
   if (!allowOrigin(request, response)) { send(response, 403, { error: 'Origin not allowed' }); return; }
   if (request.url === '/health' && request.method === 'GET') {
     send(response, 200, { ok: true, aiConfigured: Boolean(endpoint && apiKey && model) }); return;
@@ -113,9 +116,11 @@ const server = createServer(async (request, response) => {
   if (!rateLimit(request.socket.remoteAddress ?? 'unknown')) { send(response, 429, { error: 'Try again later' }); return; }
   try {
     const input = await body(request);
-    if (input.catalogVersion !== catalogVersion || (input.locale !== undefined && input.locale !== 'vi')) {
+    if (input.catalogVersion !== catalogVersion || (input.locale !== undefined && input.locale !== 'vi' && input.locale !== 'en')) {
       send(response, 400, { error: 'Invalid catalogVersion or locale' }); return;
     }
+
+    const locale: Locale = input.locale === 'en' ? 'en' : 'vi';
 
     if (request.url === chatRoute) {
       const message = typeof input.message === 'string' ? input.message.trim() : '';
@@ -126,15 +131,16 @@ const server = createServer(async (request, response) => {
       const activeBuild: Build | undefined = optionalSelection
         ? { id: 'active', name: 'Cấu hình đang chọn', selection: optionalSelection, completed: [], updatedAt: Date.now() }
         : undefined;
-      const offline = answerChatOffline(message, { activeBuild });
+      const offline = answerChatOffline(message, { activeBuild, locale });
       const aiText = await askModel(
         {
           question: message,
           matchedTopic: offline.topic,
           groundedAnswer: offline.text,
-          activeBuildSummary: optionalSelection ? summarizeBuildAi(optionalSelection) : null,
+          activeBuildSummary: optionalSelection ? summarizeBuildAi(optionalSelection, locale) : null,
         },
         chatPrompt,
+        locale,
       );
       send(response, 200, {
         text: aiText ?? offline.text,
@@ -153,10 +159,10 @@ const server = createServer(async (request, response) => {
 
     if (request.url === reviewRoute) {
       const checks = evaluate(selection);
-      const power = evaluatePowerAdvisory(selection);
-      const explanation = await askModel({ checks, power }, reviewPrompt);
+      const power = evaluatePowerAdvisory(selection, locale);
+      const explanation = await askModel({ checks, power }, reviewPrompt, locale);
       send(response, 200, {
-        explanation: explanation ?? summarizeBuildAi(selection),
+        explanation: explanation ?? summarizeBuildAi(selection, locale),
         source: explanation ? 'ai' : 'local',
       });
       return;
@@ -181,10 +187,10 @@ const server = createServer(async (request, response) => {
       candidates: mode === 'hint' ? [] : alternatives.map((part) => part.name),
       boardAlternatives: mode === 'hint' ? [] : boardAlts.map((b) => b.name),
     };
-    const explanation = await askModel(facts, conflictPrompt);
+    const explanation = await askModel(facts, conflictPrompt, locale);
     send(response, 200, {
       ruleId: conflict.ruleId,
-      explanation: explanation ?? detailedExplanation(conflict, selection, mode),
+      explanation: explanation ?? detailedExplanation(conflict, selection, mode, locale),
       suggestedPartIds: mode === 'hint' ? [] : alternatives.map((part) => part.id),
       source: explanation ? 'ai' : 'local',
     });
@@ -195,6 +201,9 @@ const server = createServer(async (request, response) => {
 
 server.requestTimeout = 9000;
 server.headersTimeout = 5000;
-server.listen(Number(env.TUTOR_PORT || 8790), env.TUTOR_HOST || '127.0.0.1', () => {
-  console.log(`BuildLab Tutor listening on port ${env.TUTOR_PORT || 8790}`);
-});
+// Only start listening when run directly (`npm run tutor`); tests import `server` and bind their own port.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  server.listen(Number(env.TUTOR_PORT || 8790), env.TUTOR_HOST || '127.0.0.1', () => {
+    console.log(`BuildLab Tutor listening on port ${env.TUTOR_PORT || 8790}`);
+  });
+}

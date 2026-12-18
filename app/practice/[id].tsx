@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useProgress } from '../../src/data/progress';
-import { categories, getPart } from '../../src/domain/catalog';
+import { categories, getCatalogPart, getPart, optionalCategories } from '../../src/domain/catalog';
 import { accuracy, evaluate, grade, localExplanation, scenarios } from '../../src/domain/learning';
 import { useI18n } from '../../src/ui/i18n';
 import { Button, Card, Chip, Empty, ErrorText, Heading, PartTile, Screen, Txt, styles, useColors } from '../../src/ui/kit';
@@ -24,7 +24,7 @@ export default function PracticeQuestion() {
 
 function Question({ scenario, index }: { scenario: (typeof scenarios)[number]; index: number }) {
   const { state, saveAttempt } = useProgress();
-  const { t, categoryShort, scenarioTitle, scenarioPrompt, scenarioDifficulty } = useI18n();
+  const { t, locale, categoryShort, scenarioTitle, scenarioPrompt, scenarioDifficulty } = useI18n();
   const [choice, setChoice] = useState<string>();
   const [feedback, setFeedback] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -94,12 +94,28 @@ function Question({ scenario, index }: { scenario: (typeof scenarios)[number]; i
             </Txt>
           </View>
         ))}
+        {optionalCategories.filter((key) => scenario.selection[key]).map((key) => (
+          <View
+            key={key}
+            style={[
+              styles.spread,
+              { paddingHorizontal: 15, paddingVertical: 10, borderTopWidth: 1, borderTopColor: c.line },
+            ]}
+          >
+            <Txt kind="small" color={c.muted}>
+              {categoryShort(key)}
+            </Txt>
+            <Txt kind="mono" color={c.ink}>
+              {getCatalogPart(scenario.selection[key])?.name ?? ''}
+            </Txt>
+          </View>
+        ))}
       </Card>
 
       <View style={styles.stack}>
         <Heading title={t('practice.chooseHeading')} />
         {scenario.choices.map((partId) => {
-          const part = getPart(partId);
+          const part = getCatalogPart(partId);
           return (
             part && (
               <PartTile
@@ -155,7 +171,7 @@ function Question({ scenario, index }: { scenario: (typeof scenarios)[number]; i
               {t('practice.whyHeading')}
             </Txt>
             <Txt kind="small" style={{ color: c.ink, lineHeight: 20 }}>
-              {localExplanation(conflict, scenario.selection, 'explain')}
+              {localExplanation(conflict, scenario.selection, 'explain', locale)}
             </Txt>
           </Card>
 

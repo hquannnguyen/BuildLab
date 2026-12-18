@@ -4,20 +4,27 @@ import { Pressable, TextInput, View } from 'react-native';
 import { useProgress } from '../../src/data/progress';
 import {
   buildPresets,
+  catalogCategoryInfo,
   catalogSpecs,
   categories,
   categoryInfo,
   faultyMemory,
+  getCatalogPart,
   getPart,
+  isCategory,
+  isOptionalCategory,
+  optionalCategories,
+  optionalChoices,
   selectionKey,
 } from '../../src/domain/catalog';
-import type { Category, Part, RuleId, Selection } from '../../src/domain/catalog';
+import type { Category, OptionalCategory, Part, RuleId, Selection } from '../../src/domain/catalog';
 import {
   canAssemble,
   categoryParts,
   evaluate,
   evaluatePowerAdvisory,
   formatBuildName,
+  requiredPsuWatts,
   resumeStep,
   updateBuild,
 } from '../../src/domain/learning';
@@ -54,9 +61,25 @@ function ruleComparisonText(
   const storage = getPart(selection.storage);
 
   if (check.status === 'conflict') {
+    if (check.ruleId === 'C04') return `${check.observed} < ${check.accepted[0].replace('≥ ', '')}`;
+    if (check.ruleId === 'C05' && check.accepted[0]?.startsWith('≤')) return `${check.observed} > ${check.accepted[0].replace('≤ ', '')}`;
+    if (check.ruleId === 'C05' || check.ruleId === 'C06') return `${check.observed} ∉ ${check.accepted.join('/')}`;
     return `${check.observed} ≠ ${check.accepted.join('/')}`;
   }
   if (check.status === 'pending') return pendingLabel;
+  if (check.ruleId === 'C04') {
+    const psu = getPart(selection.psu);
+    const required = requiredPsuWatts(selection);
+    if (psu?.category === 'psu' && required !== null) return `${psu.watts}W ≥ ${required}W`;
+  }
+  if (check.ruleId === 'C05') {
+    const cooler = getCatalogPart(selection.cooler);
+    if (cooler?.category === 'cooler' && cpu?.category === 'cpu') return `${cpu.socket} ∈ ${cooler.sockets.join('/')}`;
+  }
+  if (check.ruleId === 'C06') {
+    const pc = getCatalogPart(selection.case);
+    if (pc?.category === 'case' && board?.category === 'board') return `${board.formFactor} ∈ ${pc.formFactors.join('/')}`;
+  }
   if (check.ruleId === 'C01' && cpu?.category === 'cpu' && board?.category === 'board') {
     return `${cpu.socket} = ${board.socket}`;
   }
@@ -99,7 +122,7 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
   const [selection, setSelection] = useState<Selection>(
     build?.selection ?? (example ? { ...faultyMemory } : {}),
   );
-  const [picker, setPicker] = useState<Category | null>(null);
+  const [picker, setPicker] = useState<Category | OptionalCategory | null>(null);
   const [preview3D, setPreview3D] = useState<Part | null>(null);
   const [confirm, setConfirm] = useState<'save' | 'assembly' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -108,25 +131,26 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
   const [saved, setSaved] = useState(false);
   const nameInput = useRef<TextInput>(null);
   const { saveBuild } = useProgress();
-  const { t, categoryLabel, categoryShort, ruleLabel, presetLabel } = useI18n();
+  const { t, locale, categoryLabel, categoryShort, ruleLabel, presetLabel } = useI18n();
   const router = useRouter();
   const c = useColors();
 
   const results = evaluate(selection);
-  const powerAdvisory = evaluatePowerAdvisory(selection);
+  const powerAdvisory = evaluatePowerAdvisory(selection, locale);
   const ready = canAssemble(selection);
   const picked = categories.filter((key) => selection[key]).length;
   const changed = build && selectionKey(build.selection) !== selectionKey(selection);
   const conflictCount = results.filter((r) => r.status === 'conflict').length;
-  const passCount = results.filter((r) => r.status === 'pass').length + (powerAdvisory?.status === 'ok' ? 1 : 0);
-  const totalCheckCount = powerAdvisory ? 4 : 3;
+  const passCount = results.filter((r) => r.status === 'pass').length;
+  const totalCheckCount = results.length;
 
-  const conflictCategories = new Set<Category>();
+  const conflictCategories = new Set<string>();
   for (const r of results) {
     if (r.status === 'conflict') conflictCategories.add(r.part.category);
   }
 
-  function choose(category: Category, id: string) {
+  function choose(category: string, id: string) {
+    if (!isCategory(category) && !isOptionalCategory(category)) return;
     setSelection((current) => ({ ...current, [category]: id }));
     setSaved(false);
     setError('');
@@ -202,8 +226,17 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
   const { saved: savedParam } = useLocalSearchParams<{ saved?: string }>();
   const summaryBg = conflictCount > 0 ? c.errorBg : ready ? c.successSoft : c.surface;
   const summaryBorder = conflictCount > 0 ? c.error : ready ? c.success : c.line;
-  const psuPart = getPart(selection.psu);
-  const cpuPart = getPart(selection.cpu);
+
+  function clearOptional(category: OptionalCategory) {
+    setSelection((current) => {
+      const next = { ...current };
+      delete next[category];
+      return next;
+    });
+    setSaved(false);
+    setError('');
+    setPicker(null);
+  }
 
   return (
     <Screen
@@ -338,7 +371,7 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
                   styles.spread,
                   {
                     paddingVertical: 8,
-                    borderBottomWidth: idx < results.length - 1 || powerAdvisory ? 1 : 0,
+                    borderBottomWidth: idx < results.length - 1 ? 1 : 0,
                     borderBottomColor: c.line,
                   },
                 ]}
@@ -360,23 +393,6 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
             );
           })}
 
-          {powerAdvisory && psuPart?.category === 'psu' && cpuPart?.category === 'cpu' && (
-            <View style={[styles.spread, { paddingVertical: 8 }]}>
-              <View style={styles.row}>
-                <Glyph
-                  name={powerAdvisory.status === 'ok' ? 'check-circle-outline' : 'alert-outline'}
-                  color={powerAdvisory.status === 'ok' ? c.success : c.warn}
-                  size={16}
-                />
-                <Txt kind="small" color={c.ink} style={{ fontWeight: '600' }}>
-                  {t('build.psuLabel')}
-                </Txt>
-              </View>
-              <Txt kind="mono" color={powerAdvisory.status === 'ok' ? c.success : c.warn}>
-                {`${psuPart.watts}W · ${cpuPart.tdp ?? 65}W TDP`}
-              </Txt>
-            </View>
-          )}
         </View>
       </Card>
 
@@ -472,6 +488,55 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
         })}
       </View>
 
+      {/* Optional advanced slots */}
+      <View style={styles.stack}>
+        <Heading title={t('build.optionalHeading')} />
+        <Txt kind="small" color={c.muted}>
+          {t('build.optionalHint')}
+        </Txt>
+        {optionalCategories.map((category) => {
+          const part = getCatalogPart(selection[category]);
+          const hasConflict = conflictCategories.has(category);
+          return (
+            <Pressable
+              key={category}
+              accessibilityRole="button"
+              accessibilityLabel={categoryLabel(category)}
+              onPress={() => setPicker(category)}
+              style={({ pressed }) => [
+                styles.action,
+                {
+                  backgroundColor: c.surface,
+                  borderColor: hasConflict ? c.error : c.line,
+                  borderWidth: hasConflict ? 1.5 : 1,
+                  opacity: pressed ? 0.78 : 1,
+                },
+              ]}
+            >
+              <View style={[styles.mark, { backgroundColor: hasConflict ? c.errorBg : c.soft }]}>
+                <Glyph name={catalogCategoryInfo[category].icon} color={hasConflict ? c.error : c.primary} size={21} />
+              </View>
+              <View style={[styles.flex, { gap: 2 }]}>
+                <Txt kind="caption" color={c.muted} style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                  {categoryShort(category)}
+                </Txt>
+                <Txt kind="button" style={{ fontSize: 15, lineHeight: 20 }}>
+                  {part?.name ?? t('build.optionalNone')}
+                </Txt>
+                {part ? (
+                  <Txt kind="mono" color={hasConflict ? c.error : c.primary}>
+                    {catalogSpecs(part).map((s) => s.value).join(' · ')}
+                  </Txt>
+                ) : null}
+              </View>
+              <Txt kind="small" color={hasConflict ? c.error : c.primary} style={{ fontWeight: '700' }}>
+                {part ? t('build.change') : t('build.optionalAdd')}
+              </Txt>
+            </Pressable>
+          );
+        })}
+      </View>
+
       <BuildAiAdvisor selection={selection} />
 
       <View style={styles.stack}>
@@ -513,7 +578,15 @@ function BuildEditor({ build, example }: { build?: Build; example: boolean }) {
           title={t('build.pickTitle', { category: categoryLabel(picker).toLocaleLowerCase() })}
           close={() => setPicker(null)}
         >
-          {categoryParts(picker).map((part) => (
+          {isOptionalCategory(picker) && selection[picker] ? (
+            <Button
+              label={t('build.optionalNone')}
+              variant="secondary"
+              fullWidth
+              onPress={() => clearOptional(picker)}
+            />
+          ) : null}
+          {(isOptionalCategory(picker) ? optionalChoices(picker) : categoryParts(picker)).map((part) => (
             <PartTile
               key={part.id}
               part={part}

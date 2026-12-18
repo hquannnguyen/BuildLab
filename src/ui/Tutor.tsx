@@ -4,6 +4,7 @@ import { catalogVersion, selectionKey } from '../domain/catalog';
 import type { Selection } from '../domain/catalog';
 import {
   boardSuggestions,
+  conflictMessage,
   detailedExplanation,
   suggestions,
   summarizeBuildAi,
@@ -39,7 +40,7 @@ export function Tutor({ selection, conflict }: { selection: Selection; conflict:
 
   async function ask(mode: TutorMode) {
     const fallback: Answer = {
-      explanation: detailedExplanation(conflict, selection, mode),
+      explanation: detailedExplanation(conflict, selection, mode, locale),
       source: 'local',
       mode,
     };
@@ -166,7 +167,7 @@ export function ConflictCard({
   onReplaceBoard?: (boardId: string) => void;
 }) {
   const c = useColors();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const candidates = suggestions(selection, conflict);
   const boardCandidate = boardSuggestions(selection, conflict)[0];
 
@@ -216,7 +217,7 @@ export function ConflictCard({
       </View>
 
       <Txt kind="small" style={{ color: c.ink, lineHeight: 20 }}>
-        {conflict.message}
+        {conflictMessage(conflict, locale)}
       </Txt>
 
       {candidates.length > 0 && onReplace && (
@@ -266,7 +267,7 @@ export function BuildAiAdvisor({ selection }: { selection: Selection }) {
   }, [key]);
 
   async function analyze() {
-    const localText = summarizeBuildAi(selection);
+    const localText = summarizeBuildAi(selection, locale);
     const endpoint = process.env.EXPO_PUBLIC_TUTOR_URL?.trim().replace(/\/$/, '');
     if (!endpoint) {
       setSummary({ text: localText, source: 'local' });
