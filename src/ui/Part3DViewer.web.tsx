@@ -394,8 +394,8 @@ export function Part3DViewer({ part }: { part: AnyPart }) {
         </View>
       )}
 
-      <View style={styles.spread}>
-        <Txt kind="small" color={c.muted} style={{ flexShrink: 1 }}>
+      <View style={{ gap: 8 }}>
+        <Txt kind="small" color={c.muted}>
           Kéo để xoay 360° · Cuộn để phóng to/thu nhỏ
         </Txt>
         <View style={styles.wrap}>

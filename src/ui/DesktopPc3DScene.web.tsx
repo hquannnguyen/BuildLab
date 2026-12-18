@@ -19,16 +19,14 @@ import {
   loadModelGltf,
 } from './pcThreeAssets';
 
-export type CameraPose = { yaw: number; pitch: number; zoom: number };
 
-export const cameraPresets: Record<'iso' | 'left' | 'front' | 'rear' | 'top', { label: string; pose: CameraPose }> = {
-  iso: { label: 'Góc 3/4', pose: { yaw: -0.58, pitch: 1.18, zoom: 1 } },
-  left: { label: 'Mặt kính', pose: { yaw: 0.04, pitch: 1.52, zoom: 1.08 } },
-  front: { label: 'Mặt trước', pose: { yaw: -1.48, pitch: 1.44, zoom: 1.04 } },
-  rear: { label: 'Mặt sau', pose: { yaw: 1.62, pitch: 1.44, zoom: 1.04 } },
-  top: { label: 'Từ trên', pose: { yaw: -0.52, pitch: 0.42, zoom: 0.96 } },
-};
 
+
+
+import type { CameraPose } from './sceneShared';
+import { cameraPresets } from './sceneShared';
+export type { CameraPose } from './sceneShared';
+export { cameraPresets } from './sceneShared';
 const VIEW_W = 560;
 const VIEW_H = 420;
 const CENTER = new THREE.Vector3(0, 0.235, 0);
@@ -752,8 +750,8 @@ export function DesktopPc3DScene({
           })}
       </View>
 
-      <View style={styles.spread}>
-        <Txt kind="small" color={c.muted} style={{ flexShrink: 1 }}>
+      <View style={{ gap: 8 }}>
+        <Txt kind="small" color={c.muted}>
           Kéo để xoay 360° · Cuộn để thu phóng
         </Txt>
         <View style={styles.wrap}>

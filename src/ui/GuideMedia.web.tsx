@@ -1,8 +1,10 @@
 import { Linking, View } from 'react-native';
 import { Button, Txt, styles, useColors } from './kit';
 
-export type ManualPdfId = 'intel' | 'msi' | 'corsair';
 
+
+import type { ManualPdfId } from './sceneShared';
+export type { ManualPdfId } from './sceneShared';
 const pdfAssets: Record<ManualPdfId, unknown> = {
   intel: require('../../assets/manuals/Intel-LGA1700-Processor-Install.pdf'),
   msi: require('../../assets/manuals/MSI-PRO-B660M-A-DDR4-User-Guide.pdf'),

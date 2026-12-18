@@ -77,6 +77,16 @@ export function ProgressProvider({ children }: PropsWithChildren) {
   }}>{children}</ProgressData.Provider>;
 }
 
+/** Read-only context for the 3D DOM component, which runs in its own web runtime without storage access. */
+export function StaticProgressProvider({ theme, locale, children }: PropsWithChildren<{ theme: ThemeMode; locale: Locale }>) {
+  const ignore = async () => {};
+  return <ProgressData.Provider value={{
+    state: { ...initialProgress, theme, locale }, ready: true, loadError: false, retry: () => {},
+    saveBuild: ignore, removeBuild: ignore, saveAttempt: ignore, saveQuizScore: ignore,
+    setActive: ignore, setTheme: ignore, setLocale: ignore,
+  }}>{children}</ProgressData.Provider>;
+}
+
 export function useProgress() {
   const data = useContext(ProgressData);
   if (!data) throw new Error('ProgressProvider is required');

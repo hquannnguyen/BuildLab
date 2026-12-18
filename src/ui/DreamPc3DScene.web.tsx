@@ -9,24 +9,14 @@ import { lesson4Parts } from '../domain/pcLesson4Model';
 import type { Lesson4PartId } from '../domain/pcLesson4Model';
 import { IconButton, Txt, styles, useColors } from './kit';
 
-export type DreamCameraPresetKey = 'iso' | 'front' | 'left' | 'rear' | 'top';
 
-export type DreamCameraPose = {
-  yaw: number;
-  pitch: number;
-  zoom: number;
-};
 
-export const dreamCameraPresets: Record<
-  DreamCameraPresetKey,
-  { label: string; pose: DreamCameraPose }
-> = {
-  iso: { label: 'Góc 3/4', pose: { yaw: 0.66, pitch: 1.22, zoom: 0.70 } },
-  front: { label: 'Mặt trước', pose: { yaw: 0.08, pitch: 1.38, zoom: 0.76 } },
-  left: { label: 'Bên kính', pose: { yaw: 1.48, pitch: 1.38, zoom: 0.78 } },
-  rear: { label: 'Mặt sau', pose: { yaw: -1.62, pitch: 1.36, zoom: 0.76 } },
-  top: { label: 'Từ trên', pose: { yaw: 0.62, pitch: 0.36, zoom: 0.72 } },
-};
+
+
+import type { DreamCameraPresetKey, DreamCameraPose } from './sceneShared';
+export type { DreamCameraPresetKey, DreamCameraPose } from './sceneShared';
+import { dreamCameraPresets } from './sceneShared';
+export { dreamCameraPresets } from './sceneShared';
 
 const VIEW_W = 560;
 const VIEW_H = 420;
@@ -963,13 +953,13 @@ export function DreamPc3DScene({
         </Pressable>
       </View>
 
-      <View style={styles.spread}>
+      <View style={{ gap: 8 }}>
         <Txt kind="small" color={c.muted}>
           {mode === 'guided'
             ? 'Kéo linh kiện bên ngoài thả vào ⊕ vị trí lắp (hoặc chạm để xem thông tin)'
             : 'Kéo xoay 360° · Cuộn thu phóng · Chạm số 1–12'}
         </Txt>
-        <View style={styles.row}>
+        <View style={styles.wrap}>
           <IconButton icon="rotate-left" label="Xoay trái" onPress={() => nudgePose(-0.42)} />
           <IconButton icon="rotate-right" label="Xoay phải" onPress={() => nudgePose(0.42)} />
           <IconButton icon="magnify-plus-outline" label="Phóng to" onPress={() => nudgePose(0, 0.22)} />

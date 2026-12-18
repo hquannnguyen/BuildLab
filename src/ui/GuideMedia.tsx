@@ -1,8 +1,10 @@
 import { Linking, View } from 'react-native';
 import { ActionRow, Button, Txt, styles, useColors } from './kit';
 
-export type ManualPdfId = 'intel' | 'msi' | 'corsair';
 
+
+import type { ManualPdfId } from './sceneShared';
+export type { ManualPdfId } from './sceneShared';
 export function EmbeddedVideo({
   videoId,
   title,

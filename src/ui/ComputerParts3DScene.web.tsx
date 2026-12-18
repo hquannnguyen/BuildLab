@@ -12,24 +12,14 @@ import {
 import type { Lesson3GlbGroupKey } from '../domain/pcLesson3Model';
 import { IconButton, Txt, styles, useColors } from './kit';
 
-export type Lesson3CameraPresetKey = 'iso' | 'front' | 'board' | 'peripherals' | 'top';
 
-export type Lesson3CameraPose = {
-  yaw: number;
-  pitch: number;
-  zoom: number;
-};
 
-export const lesson3CameraPresets: Record<
-  Lesson3CameraPresetKey,
-  { label: string; pose: Lesson3CameraPose }
-> = {
-  iso: { label: 'Góc mẫu', pose: { yaw: 0.58, pitch: 1.22, zoom: 0.62 } },
-  board: { label: 'Bo mạch', pose: { yaw: 0.16, pitch: 1.32, zoom: 1.05 } },
-  front: { label: 'Chính diện', pose: { yaw: 0.02, pitch: 1.36, zoom: 0.66 } },
-  peripherals: { label: 'Màn hình & Phím', pose: { yaw: 1.55, pitch: 1.22, zoom: 0.78 } },
-  top: { label: 'Từ trên', pose: { yaw: 0.55, pitch: 0.36, zoom: 0.62 } },
-};
+
+
+import type { Lesson3CameraPresetKey, Lesson3CameraPose } from './sceneShared';
+export type { Lesson3CameraPresetKey, Lesson3CameraPose } from './sceneShared';
+import { lesson3CameraPresets } from './sceneShared';
+export { lesson3CameraPresets } from './sceneShared';
 
 const VIEW_W = 560;
 const VIEW_H = 420;
@@ -1139,13 +1129,13 @@ export function ComputerParts3DScene({
         </Pressable>
       </View>
 
-      <View style={styles.spread}>
+      <View style={{ gap: 8 }}>
         <Txt kind="small" color={c.muted}>
           {mode === 'guided'
             ? 'Kéo linh kiện bên ngoài thả vào ⊕ vị trí lắp (hoặc chạm để xem thông tin)'
             : 'Kéo xoay 360° · Cuộn phóng to · Chạm số 1–17'}
         </Txt>
-        <View style={styles.row}>
+        <View style={styles.wrap}>
           <IconButton icon="rotate-left" label="Xoay trái" onPress={() => nudgePose(-0.42)} />
           <IconButton icon="rotate-right" label="Xoay phải" onPress={() => nudgePose(0.42)} />
           <IconButton icon="magnify-plus-outline" label="Phóng to" onPress={() => nudgePose(0, 0.22)} />

@@ -6,8 +6,10 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { IconButton, Txt, styles, useColors } from './kit';
 import { buildMotherboardGroup } from './pcThreeAssets';
 
-export type BoardTarget = 'cpu' | 'memory';
 
+
+import type { BoardTarget } from './sceneShared';
+export type { BoardTarget } from './sceneShared';
 const VIEW_W = 560;
 const VIEW_H = 395;
 const INITIAL_CAM = new THREE.Vector3(-0.08, 0.24, 0.25);
