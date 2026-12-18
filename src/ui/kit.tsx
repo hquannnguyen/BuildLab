@@ -134,13 +134,15 @@ export function Button({
           borderWidth: resolved === 'secondary' ? 1.5 : 0,
           borderColor: resolved === 'secondary' ? c.primary : 'transparent',
           width: fullWidth ? '100%' : undefined,
+          maxWidth: '100%',
           opacity: disabled ? 0.42 : pressed ? 0.85 : 1,
-          transform: pressed && !disabled && !busy ? [{ scale: 0.985 }] : undefined,
+          // Always an array: toggling `transform` to undefined crashes React Native's dev-only validator on Android.
+          transform: [{ scale: pressed && !disabled && !busy ? 0.985 : 1 }],
         },
       ]}
     >
       {busy ? <ActivityIndicator color={text} /> : icon ? <Glyph name={icon} color={text} size={19} /> : null}
-      <Txt kind="button" color={text}>
+      <Txt kind="button" color={text} style={{ flexShrink: 1 }}>
         {label}
       </Txt>
     </Pressable>
