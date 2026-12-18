@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { PropsWithChildren } from 'react';
-import { initialProgress } from '../domain/learning';
-import type { Attempt, Build, Locale, Progress, ThemeMode } from '../domain/learning';
+import { initialProgress, recordQuizScore } from '../domain/learning';
+import type { Attempt, Build, Locale, Progress, QuizScore, ThemeMode } from '../domain/learning';
 import { storage } from './persistence';
 
 type ProgressContext = {
@@ -9,6 +9,7 @@ type ProgressContext = {
   saveBuild(build: Build): Promise<void>;
   removeBuild(id: string): Promise<void>;
   saveAttempt(attempt: Attempt): Promise<void>;
+  saveQuizScore(quizId: string, correct: number, total: number): Promise<void>;
   setActive(id: string): Promise<void>;
   setTheme(theme: ThemeMode): Promise<void>;
   setLocale(locale: Locale): Promise<void>;
@@ -21,6 +22,8 @@ export function ProgressProvider({ children }: PropsWithChildren) {
   const [loadError, setLoadError] = useState(false);
   const [revision, setRevision] = useState(0);
   const queue = useRef<Promise<void>>(Promise.resolve());
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   useEffect(() => {
     let current = true;
@@ -33,7 +36,9 @@ export function ProgressProvider({ children }: PropsWithChildren) {
   const write = useCallback((mutation: () => Promise<void>, change: (value: Progress) => Progress) => {
     const operation = queue.current.then(async () => {
       await mutation();
-      setState(change);
+      const next = change(stateRef.current);
+      stateRef.current = next;
+      setState(next);
     });
     queue.current = operation.catch(() => {});
     return operation;
@@ -52,6 +57,20 @@ export function ProgressProvider({ children }: PropsWithChildren) {
       value.attempts.some((item) => item.scenarioId === attempt.scenarioId) ? value
         : { ...value, attempts: [...value.attempts, attempt] }
     )),
+    saveQuizScore: (quizId, correct, total) => {
+      // Computed inside the write queue so back-to-back submissions never read a stale attempt count.
+      let entry: QuizScore | undefined;
+      return write(
+        async () => {
+          entry = recordQuizScore(stateRef.current.quizScores, quizId, correct, total).entry;
+          await storage.saveQuizScore(entry);
+        },
+        (value) => ({
+          ...value,
+          quizScores: recordQuizScore(value.quizScores, quizId, correct, total, entry?.updatedAt).nextScores,
+        }),
+      );
+    },
     setActive: (id) => write(() => storage.setActive(id), (value) => ({ ...value, activeId: id })),
     setTheme: (theme) => write(() => storage.setTheme(theme), (value) => ({ ...value, theme })),
     setLocale: (locale) => write(() => storage.setLocale(locale), (value) => ({ ...value, locale })),

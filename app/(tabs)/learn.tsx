@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
+import { useProgress } from '../../src/data/progress';
 import { theoryModules } from '../../src/domain/theory';
 import { useI18n } from '../../src/ui/i18n';
 import {
@@ -55,8 +56,10 @@ const guideItems = [
 export default function LearnScreen() {
   const c = useColors();
   const router = useRouter();
+  const { state } = useProgress();
   const { t, isEn } = useI18n();
   const [tab, setTab] = useState<LearnTab>('models');
+  const scoreById = new Map(state.quizScores.map((s) => [s.quizId, s]));
 
   const learnTabs: readonly { key: LearnTab; label: string }[] = [
     { key: 'theory', label: t('learn.segTheory') },
@@ -206,16 +209,31 @@ export default function LearnScreen() {
 
           <View style={styles.stack}>
             <Heading title={t('learn.theoryListHeading')} />
-            {theoryModules.map((mod) => (
-              <ActionRow
-                key={mod.id}
-                icon="book-open-variant-outline"
-                title={`${isEn ? 'Lesson' : 'Bài'} ${mod.order} · ${mod.title}`}
-                detail={`${mod.subtitle} · ${mod.manualRef}`}
-                trailing={<Chip tone="primary">{t('learn.theoryQuizCount', { count: mod.quiz.length })}</Chip>}
-                onPress={() => router.push('/theory')}
-              />
-            ))}
+            {theoryModules.map((mod) => {
+              const saved = scoreById.get(mod.id);
+              return (
+                <ActionRow
+                  key={mod.id}
+                  icon="book-open-variant-outline"
+                  title={`${isEn ? 'Lesson' : 'Bài'} ${mod.order} · ${mod.title}`}
+                  detail={`${mod.subtitle} · ${mod.manualRef}`}
+                  trailing={
+                    <Chip tone={saved ? (saved.passed ? 'green' : 'warn') : 'primary'}>
+                      {saved
+                        ? saved.passed
+                          ? t('quiz.passedShort', { correct: saved.correct, total: saved.total })
+                          : t('quiz.failedShort', {
+                              correct: saved.correct,
+                              total: saved.total,
+                              pct: saved.percentage,
+                            })
+                        : t('learn.theoryQuizCount', { count: mod.quiz.length })}
+                    </Chip>
+                  }
+                  onPress={() => router.push({ pathname: '/theory', params: { lesson: mod.id } })}
+                />
+              );
+            })}
           </View>
         </>
       )}

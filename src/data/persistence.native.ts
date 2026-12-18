@@ -1,10 +1,20 @@
 import { openDatabaseAsync } from 'expo-sqlite';
 import type { Selection } from '../domain/catalog';
-import type { Build, Locale, StepId, ThemeMode } from '../domain/learning';
+import type { Build, Locale, QuizScore, StepId, ThemeMode } from '../domain/learning';
 import type { Persistence } from './persistence.types';
 
 type BuildRow = { id: string; name: string; selection: string; completed: string; updated_at: number };
 type AttemptRow = { scenario_id: string; part_id: string; correct: number; created_at: number };
+type QuizScoreRow = {
+  quiz_id: string;
+  correct: number;
+  total: number;
+  percentage: number;
+  passed: number;
+  best_percentage: number;
+  attempts: number;
+  updated_at: number;
+};
 type PreferencesRow = { active_id: string | null; theme: ThemeMode; locale?: Locale };
 
 async function initialize() {
@@ -20,6 +30,16 @@ async function initialize() {
         CREATE TABLE IF NOT EXISTS first_attempts (
           scenario_id TEXT PRIMARY KEY NOT NULL, part_id TEXT NOT NULL,
           correct INTEGER NOT NULL CHECK (correct IN (0,1)), created_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS quiz_scores (
+          quiz_id TEXT PRIMARY KEY NOT NULL,
+          correct INTEGER NOT NULL,
+          total INTEGER NOT NULL,
+          percentage INTEGER NOT NULL,
+          passed INTEGER NOT NULL CHECK (passed IN (0,1)),
+          best_percentage INTEGER NOT NULL,
+          attempts INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
         );
         CREATE TABLE IF NOT EXISTS preferences (
           id INTEGER PRIMARY KEY CHECK (id = 1), active_id TEXT,
@@ -53,6 +73,7 @@ export const storage: Persistence = {
     const db = await database();
     const rows = await db.getAllAsync<BuildRow>('SELECT * FROM builds ORDER BY updated_at DESC');
     const attemptRows = await db.getAllAsync<AttemptRow>('SELECT * FROM first_attempts ORDER BY created_at');
+    const quizRows = await db.getAllAsync<QuizScoreRow>('SELECT * FROM quiz_scores ORDER BY updated_at DESC');
     const preferences = await db.getFirstAsync<PreferencesRow>(
       'SELECT active_id, theme, locale FROM preferences WHERE id = 1',
     );
@@ -63,6 +84,16 @@ export const storage: Persistence = {
       })),
       attempts: attemptRows.map((row) => ({
         scenarioId: row.scenario_id, partId: row.part_id, correct: row.correct === 1, createdAt: row.created_at,
+      })),
+      quizScores: quizRows.map((row): QuizScore => ({
+        quizId: row.quiz_id,
+        correct: row.correct,
+        total: row.total,
+        percentage: row.percentage,
+        passed: row.passed === 1,
+        bestPercentage: row.best_percentage,
+        attempts: row.attempts,
+        updatedAt: row.updated_at,
       })),
       theme: preferences?.theme ?? 'light',
       locale: preferences?.locale === 'en' ? 'en' : 'vi',
@@ -91,6 +122,29 @@ export const storage: Persistence = {
     const db = await database();
     await db.runAsync('INSERT OR IGNORE INTO first_attempts VALUES (?, ?, ?, ?)',
       attempt.scenarioId, attempt.partId, Number(attempt.correct), attempt.createdAt);
+  },
+  async saveQuizScore(score) {
+    const db = await database();
+    await db.runAsync(
+      `INSERT INTO quiz_scores (quiz_id, correct, total, percentage, passed, best_percentage, attempts, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(quiz_id) DO UPDATE SET
+         correct=excluded.correct,
+         total=excluded.total,
+         percentage=excluded.percentage,
+         passed=excluded.passed,
+         best_percentage=excluded.best_percentage,
+         attempts=excluded.attempts,
+         updated_at=excluded.updated_at`,
+      score.quizId,
+      score.correct,
+      score.total,
+      score.percentage,
+      Number(score.passed),
+      score.bestPercentage,
+      score.attempts,
+      score.updatedAt,
+    );
   },
   async setActive(id) {
     const db = await database();

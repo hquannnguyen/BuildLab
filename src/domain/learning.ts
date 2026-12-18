@@ -221,9 +221,57 @@ export type ThemeMode = 'light' | 'dark';
 export type Locale = 'vi' | 'en';
 export type Build = { id: string; name: string; selection: Selection; completed: StepId[]; updatedAt: number };
 export type Attempt = { scenarioId: string; partId: string; correct: boolean; createdAt: number };
-export type Progress = { builds: Build[]; attempts: Attempt[]; theme: ThemeMode; locale: Locale; activeId: string | null };
+export type QuizScore = {
+  quizId: string;
+  correct: number;
+  total: number;
+  percentage: number;
+  passed: boolean;
+  bestPercentage: number;
+  attempts: number;
+  updatedAt: number;
+};
 
-export const initialProgress: Progress = { builds: [], attempts: [], theme: 'light', locale: 'vi', activeId: null };
+export type Progress = {
+  builds: Build[];
+  attempts: Attempt[];
+  quizScores: QuizScore[];
+  theme: ThemeMode;
+  locale: Locale;
+  activeId: string | null;
+};
+
+export const initialProgress: Progress = {
+  builds: [],
+  attempts: [],
+  quizScores: [],
+  theme: 'light',
+  locale: 'vi',
+  activeId: null,
+};
+
+export function recordQuizScore(
+  scores: readonly QuizScore[],
+  quizId: string,
+  correct: number,
+  total: number,
+  updatedAt = Date.now(),
+): { nextScores: QuizScore[]; entry: QuizScore } {
+  const prev = scores.find((item) => item.quizId === quizId);
+  const percentage = total > 0 ? Math.round((correct * 100) / total) : 0;
+  const entry: QuizScore = {
+    quizId,
+    correct,
+    total,
+    percentage,
+    passed: percentage >= 70,
+    bestPercentage: Math.max(prev?.bestPercentage ?? 0, percentage),
+    attempts: (prev?.attempts ?? 0) + 1,
+    updatedAt,
+  };
+  const nextScores = [...scores.filter((item) => item.quizId !== quizId), entry];
+  return { nextScores, entry };
+}
 
 export function updateBuild(build: Build, name: string, selection: Selection, updatedAt = Date.now()): Build {
   return {

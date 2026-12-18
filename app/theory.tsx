@@ -1,183 +1,58 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
+import { useProgress } from '../src/data/progress';
 import {
   assemblyProcessSteps,
-  gradeQuestions,
-  gradeTheoryQuiz,
   theoryModules,
   theoryQuiz,
 } from '../src/domain/theory';
-import type { ProcessStepNode, QuizQuestion, TheoryModule } from '../src/domain/theory';
+import type { ProcessStepNode, TheoryModule } from '../src/domain/theory';
+import { useI18n } from '../src/ui/i18n';
 import { EmbeddedVideo } from '../src/ui/GuideMedia';
 import { ProcessFlowDiagram } from '../src/ui/ProcessFlowDiagram';
 import { getPhoto, getStageVisual } from '../src/ui/partMedia';
-import { Button, Card, Chip, Glyph, Heading, Screen, Txt, styles, useColors } from '../src/ui/kit';
+import { ActionRow, Button, Card, Chip, Glyph, Heading, Screen, Txt, styles, useColors } from '../src/ui/kit';
 
 type TheoryTab = 'lessons' | 'process' | 'quiz';
 
-function QuizList({
-  questions,
-  answers,
-  submitted,
-  onSelect,
-}: {
-  questions: readonly QuizQuestion[];
-  answers: Readonly<Record<string, number>>;
-  submitted: boolean;
-  onSelect(questionId: string, optionIndex: number): void;
-}) {
-  const c = useColors();
-  return (
-    <View style={styles.stack}>
-      {questions.map((q, qIdx) => {
-        const picked = answers[q.id];
-        const isCorrect = picked === q.correctIndex;
-        return (
-          <Card
-            key={q.id}
-            style={
-              submitted
-                ? { borderColor: isCorrect ? c.primary : c.error }
-                : undefined
-            }
-          >
-            <View style={styles.spread}>
-              <Chip tone={submitted ? (isCorrect ? 'green' : 'error') : 'neutral'}>
-                Câu {qIdx + 1}/{questions.length} · {q.topic}
-              </Chip>
-              {submitted && (
-                <Txt kind="small" color={isCorrect ? c.primary : c.error} style={{ fontWeight: '700' }}>
-                  {isCorrect ? 'Đúng' : 'Chưa đúng'}
-                </Txt>
-              )}
-            </View>
-
-            <Txt kind="button">{q.question}</Txt>
-
-            <View style={styles.stack}>
-              {q.options.map((opt, optIdx) => {
-                const selectedOpt = picked === optIdx;
-                const rightOpt = q.correctIndex === optIdx;
-
-                let bg = c.surface;
-                let border = c.line;
-                let textColor = c.ink;
-
-                if (submitted) {
-                  if (rightOpt) {
-                    bg = c.soft;
-                    border = c.primary;
-                    textColor = c.primary;
-                  } else if (selectedOpt && !rightOpt) {
-                    bg = c.errorBg;
-                    border = c.error;
-                    textColor = c.error;
-                  }
-                } else if (selectedOpt) {
-                  bg = c.soft;
-                  border = c.primary;
-                  textColor = c.primary;
-                }
-
-                return (
-                  <Pressable
-                    key={optIdx}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: selectedOpt, disabled: submitted }}
-                    disabled={submitted}
-                    onPress={() => onSelect(q.id, optIdx)}
-                    style={({ pressed }) => ({
-                      padding: 12,
-                      borderRadius: 11,
-                      borderWidth: 1.5,
-                      borderColor: border,
-                      backgroundColor: bg,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 10,
-                      opacity: pressed && !submitted ? 0.72 : 1,
-                    })}
-                  >
-                    <Glyph
-                      name={
-                        submitted
-                          ? rightOpt
-                            ? 'check-circle'
-                            : selectedOpt
-                              ? 'close-circle'
-                              : 'radiobox-blank'
-                          : selectedOpt
-                            ? 'radiobox-marked'
-                            : 'radiobox-blank'
-                      }
-                      color={
-                        submitted
-                          ? rightOpt
-                            ? c.primary
-                            : selectedOpt
-                              ? c.error
-                              : c.muted
-                          : selectedOpt
-                            ? c.primary
-                            : c.muted
-                      }
-                      size={20}
-                    />
-                    <Txt color={textColor} style={styles.flex}>
-                      {opt}
-                    </Txt>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {submitted && (
-              <View style={{ backgroundColor: c.soft, borderRadius: 10, padding: 10, gap: 4 }}>
-                <Txt kind="small" color={c.primary} style={{ fontWeight: '800' }}>
-                  Giải thích
-                </Txt>
-                <Txt kind="small" color={c.ink}>
-                  {q.explanation}
-                </Txt>
-              </View>
-            )}
-          </Card>
-        );
-      })}
-    </View>
-  );
-}
-
 export default function TheoryScreen() {
-  const params = useLocalSearchParams<{ tab?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; lesson?: string }>();
   const initialTab: TheoryTab =
     params.tab === 'process' ? 'process' : params.tab === 'quiz' ? 'quiz' : 'lessons';
+  const initialModuleIndex = Math.max(
+    0,
+    theoryModules.findIndex((mod) => mod.id === params.lesson),
+  );
 
   const c = useColors();
   const router = useRouter();
+  const { state } = useProgress();
+  const { t, isEn } = useI18n();
 
   const [tab, setTab] = useState<TheoryTab>(initialTab);
-  const [moduleIndex, setModuleIndex] = useState(0);
+  const [moduleIndex, setModuleIndex] = useState(initialModuleIndex);
   const [readIds, setReadIds] = useState<TheoryModule['id'][]>([]);
-  const [lessonAnswers, setLessonAnswers] = useState<Record<string, number>>({});
-  const [lessonSubmitted, setLessonSubmitted] = useState<Record<string, boolean>>({});
   const [selectedStep, setSelectedStep] = useState<ProcessStepNode>(assemblyProcessSteps[0]);
-  const [answers, setAnswers] = useState<Record<string, number>>({});
-  const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (params.lesson) {
+      const idx = theoryModules.findIndex((mod) => mod.id === params.lesson);
+      if (idx >= 0) {
+        setModuleIndex(idx);
+        setTab('lessons');
+      }
+    }
+  }, [params.lesson]);
 
   const activeModule = theoryModules[moduleIndex] ?? theoryModules[0];
   const primaryPhoto = getPhoto(activeModule.primaryPhoto);
   const secondaryPhoto = activeModule.secondaryPhoto ? getPhoto(activeModule.secondaryPhoto) : null;
 
-  const lessonAnsweredCount = activeModule.quiz.filter((q) => lessonAnswers[q.id] !== undefined).length;
-  const isLessonQuizSubmitted = Boolean(lessonSubmitted[activeModule.id]);
-  const lessonQuizResult = isLessonQuizSubmitted
-    ? gradeQuestions(activeModule.quiz, lessonAnswers)
-    : null;
-
-  const answeredCount = Object.keys(answers).length;
-  const quizResult = submitted ? gradeTheoryQuiz(answers) : null;
+  const scoreById = new Map(state.quizScores.map((s) => [s.quizId, s]));
+  const activeSaved = scoreById.get(activeModule.id);
+  const finalSaved = scoreById.get('final');
+  const passedLessonCount = theoryModules.filter((m) => scoreById.get(m.id)?.passed).length;
 
   function markReadAndAdvance() {
     if (!readIds.includes(activeModule.id)) {
@@ -190,27 +65,24 @@ export default function TheoryScreen() {
     }
   }
 
-  function resetQuiz() {
-    setAnswers({});
-    setSubmitted(false);
-  }
-
   return (
     <Screen
       back
       fallback="/"
       title="Học lý thuyết & Quy trình"
-      detail="Bài học theo chuẩn MSI PRO B660M-A DDR4: lý thuyết, sơ đồ mạch, video, quy trình và quizz."
+      detail="Bài học theo chuẩn MSI PRO B660M-A DDR4: lý thuyết, sơ đồ mạch, video, quy trình và quiz 10 câu từng bài."
     >
       <Card>
         <View style={styles.spread}>
           <Chip tone={readIds.length === theoryModules.length ? 'green' : 'neutral'}>
-            Đã học {readIds.length}/{theoryModules.length} bài
+            {isEn
+              ? `Read ${readIds.length}/${theoryModules.length}`
+              : `Đã học ${readIds.length}/${theoryModules.length} bài`}
           </Chip>
-          <Chip tone={quizResult ? (quizResult.passed ? 'green' : 'warn') : 'neutral'}>
-            {quizResult
-              ? `Quizz tổng: ${quizResult.correct}/${quizResult.total} (${quizResult.percentage}%)`
-              : `Quizz tổng: ${answeredCount}/${theoryQuiz.length} câu`}
+          <Chip tone={passedLessonCount === theoryModules.length ? 'green' : 'neutral'}>
+            {isEn
+              ? `Quizes passed: ${passedLessonCount}/${theoryModules.length}`
+              : `Quiz bài học: ${passedLessonCount}/${theoryModules.length} đạt`}
           </Chip>
         </View>
         <View
@@ -230,19 +102,23 @@ export default function TheoryScreen() {
 
       <View style={styles.wrap}>
         <Button
-          label={`Bài học (${theoryModules.length})`}
+          label={isEn ? `Lessons (${theoryModules.length})` : `Bài học (${theoryModules.length})`}
           icon="book-open-variant"
           secondary={tab !== 'lessons'}
           onPress={() => setTab('lessons')}
         />
         <Button
-          label="Sơ đồ quy trình"
+          label={isEn ? 'Process Flow' : 'Sơ đồ quy trình'}
           icon="sitemap-outline"
           secondary={tab !== 'process'}
           onPress={() => setTab('process')}
         />
         <Button
-          label={`Quizz tổng (${theoryQuiz.length} câu)`}
+          label={
+            isEn
+              ? `Quizes (${theoryModules.length + 1})`
+              : `Quiz (${theoryModules.length} bài + Tổng)`
+          }
           icon="help-circle-outline"
           secondary={tab !== 'quiz'}
           onPress={() => setTab('quiz')}
@@ -254,7 +130,8 @@ export default function TheoryScreen() {
           <View style={styles.wrap}>
             {theoryModules.map((item, idx) => {
               const active = idx === moduleIndex;
-              const done = readIds.includes(item.id);
+              const modScore = scoreById.get(item.id);
+              const done = readIds.includes(item.id) || Boolean(modScore?.passed);
               return (
                 <Pressable
                   key={item.id}
@@ -274,9 +151,10 @@ export default function TheoryScreen() {
                     opacity: pressed ? 0.72 : 1,
                   })}
                 >
-                  {done && <Glyph name="check-circle" color={c.primary} size={16} />}
+                  {done ? <Glyph name="check-circle" color={c.primary} size={16} /> : null}
                   <Txt kind="small" color={active ? c.primary : c.ink} style={{ fontWeight: '700' }}>
                     {item.order}. {item.title.split(' (')[0].replace(' MSI PRO B660M-A DDR4', '')}
+                    {modScore ? ` · ${modScore.correct}/${modScore.total}` : ''}
                   </Txt>
                 </Pressable>
               );
@@ -286,7 +164,7 @@ export default function TheoryScreen() {
           <Card style={styles.group}>
             <View style={styles.spread}>
               <Chip tone="green">
-                Bài {activeModule.order}/{theoryModules.length}
+                {t('quiz.lessonBadge', { order: activeModule.order, total: theoryModules.length })}
               </Chip>
               <Chip tone="neutral">{activeModule.manualRef}</Chip>
             </View>
@@ -312,7 +190,7 @@ export default function TheoryScreen() {
               </Txt>
             </View>
 
-            {secondaryPhoto && (
+            {secondaryPhoto ? (
               <View style={{ gap: 6 }}>
                 <Image
                   source={secondaryPhoto.source}
@@ -329,7 +207,7 @@ export default function TheoryScreen() {
                   {activeModule.secondaryCaption ?? secondaryPhoto.label}
                 </Txt>
               </View>
-            )}
+            ) : null}
 
             <Txt>{activeModule.summary}</Txt>
 
@@ -359,7 +237,7 @@ export default function TheoryScreen() {
                       <Txt style={styles.flex}>{point}</Txt>
                     </View>
                   ))}
-                  {sec.image && secAsset && (
+                  {sec.image && secAsset ? (
                     <View style={{ gap: 6, marginTop: 4 }}>
                       <Image
                         source={secAsset.source}
@@ -374,7 +252,7 @@ export default function TheoryScreen() {
                       />
                       <Txt kind="small">{sec.image.caption}</Txt>
                     </View>
-                  )}
+                  ) : null}
                 </View>
               );
             })}
@@ -415,60 +293,73 @@ export default function TheoryScreen() {
               <EmbeddedVideo videoId={activeModule.video.id} title={activeModule.video.title} />
             </View>
 
-            <View style={{ gap: 10, borderTopWidth: 1, borderColor: c.line, paddingTop: 12 }}>
+            {/* Dedicated Separate-Page Quiz Launcher Card */}
+            <View
+              style={{
+                backgroundColor: c.soft,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: c.line,
+                padding: 14,
+                gap: 10,
+              }}
+            >
               <View style={styles.spread}>
-                <Txt kind="heading">Quizz nhanh của Bài {activeModule.order}</Txt>
-                {lessonQuizResult && (
-                  <Chip tone={lessonQuizResult.passed ? 'green' : 'warn'}>
-                    {lessonQuizResult.correct}/{lessonQuizResult.total} đúng
+                <Txt kind="heading" style={{ flexShrink: 1 }}>
+                  {t('quiz.lessonQuizCardTitle', {
+                    order: activeModule.order,
+                    count: activeModule.quiz.length,
+                  })}
+                </Txt>
+                {activeSaved ? (
+                  <Chip tone={activeSaved.passed ? 'green' : 'warn'}>
+                    {activeSaved.passed
+                      ? t('quiz.passedShort', {
+                          correct: activeSaved.correct,
+                          total: activeSaved.total,
+                        })
+                      : t('quiz.failedShort', {
+                          correct: activeSaved.correct,
+                          total: activeSaved.total,
+                          pct: activeSaved.percentage,
+                        })}
                   </Chip>
+                ) : (
+                  <Chip tone="neutral">{t('quiz.notTaken')}</Chip>
                 )}
               </View>
-              <QuizList
-                questions={activeModule.quiz}
-                answers={lessonAnswers}
-                submitted={isLessonQuizSubmitted}
-                onSelect={(qid, optIdx) =>
-                  setLessonAnswers((prev) => ({ ...prev, [qid]: optIdx }))
+              <Txt kind="small" color={c.muted}>
+                {t('quiz.lessonQuizCardHint')}
+              </Txt>
+              <Button
+                variant="accent"
+                fullWidth
+                icon="help-circle-outline"
+                label={
+                  activeSaved
+                    ? t('quiz.retakeLessonQuiz', {
+                        order: activeModule.order,
+                        count: activeModule.quiz.length,
+                      })
+                    : t('quiz.startLessonQuiz', {
+                        order: activeModule.order,
+                        count: activeModule.quiz.length,
+                      })
+                }
+                onPress={() =>
+                  router.push({ pathname: '/quiz/[id]', params: { id: activeModule.id } })
                 }
               />
-              {!isLessonQuizSubmitted ? (
-                <Button
-                  label={
-                    lessonAnsweredCount < activeModule.quiz.length
-                      ? `Trả lời đủ ${activeModule.quiz.length} câu (${lessonAnsweredCount}/${activeModule.quiz.length})`
-                      : 'Kiểm tra đáp án bài học'
-                  }
-                  icon="check-circle-outline"
-                  disabled={lessonAnsweredCount < activeModule.quiz.length}
-                  onPress={() =>
-                    setLessonSubmitted((prev) => ({ ...prev, [activeModule.id]: true }))
-                  }
-                />
-              ) : (
-                <Button
-                  label="Làm lại quizz bài này"
-                  secondary
-                  onPress={() => {
-                    setLessonSubmitted((prev) => ({ ...prev, [activeModule.id]: false }));
-                    setLessonAnswers((prev) => {
-                      const next = { ...prev };
-                      for (const q of activeModule.quiz) delete next[q.id];
-                      return next;
-                    });
-                  }}
-                />
-              )}
             </View>
 
             <View style={styles.wrap}>
-              {moduleIndex > 0 && (
+              {moduleIndex > 0 ? (
                 <Button
                   label="Bài trước"
                   secondary
                   onPress={() => setModuleIndex(moduleIndex - 1)}
                 />
-              )}
+              ) : null}
               <Button
                 label="Mở PDF MSI"
                 icon="file-pdf-box"
@@ -572,7 +463,7 @@ export default function TheoryScreen() {
                 />
               ) : (
                 <Button
-                  label="Làm bài Quizz tổng hợp"
+                  label="Làm bài Quiz tổng hợp"
                   icon="help-circle-outline"
                   onPress={() => setTab('quiz')}
                 />
@@ -584,73 +475,78 @@ export default function TheoryScreen() {
 
       {tab === 'quiz' && (
         <View style={styles.group}>
-          {quizResult && (
-            <Card
-              style={{
-                backgroundColor: quizResult.passed ? c.hero : c.warnBg,
-                borderColor: quizResult.passed ? c.primary : c.warn,
-                gap: 10,
-              }}
-            >
-              <View style={styles.spread}>
-                <Chip tone={quizResult.passed ? 'green' : 'warn'}>
-                  {quizResult.passed ? 'Đạt kiểm tra lý thuyết' : 'Cần ôn lại thêm'}
-                </Chip>
-                <Txt kind="button" color={quizResult.passed ? c.accent : c.warn}>
-                  {quizResult.correct}/{quizResult.total} câu đúng
-                </Txt>
-              </View>
-              <Txt kind="title" color={quizResult.passed ? '#F0FCF2' : c.ink}>
-                {quizResult.percentage}%
-              </Txt>
-              <Txt color={quizResult.passed ? c.heroText : c.ink}>
-                {quizResult.passed
-                  ? 'Bạn đã nắm vững lý thuyết linh kiện, tài liệu MSI PRO B660M-A DDR4 và quy trình lắp ráp chuẩn (mức đạt >= 70%). Hãy thử thực hành lắp mô hình 3D!'
-                  : 'Bạn cần đạt tối thiểu 70% (7/10 câu). Hãy xem giải thích chi tiết bên dưới và ôn lại các bài chưa chắc.'}
-              </Txt>
-              <View style={styles.wrap}>
-                <Button label="Làm lại Quizz" secondary onPress={resetQuiz} />
-                <Button
-                  label="Mở mô hình PC 3D"
-                  icon="cube-outline"
-                  onPress={() => router.push('/pc3d')}
-                />
-              </View>
-            </Card>
-          )}
-
-          {!quizResult && (
-            <Card>
-              <Txt kind="heading">Bài kiểm tra tổng hợp sau lý thuyết</Txt>
-              <Txt kind="muted">
-                Chọn đáp án đúng nhất cho {theoryQuiz.length} câu hỏi về cấu tạo linh kiện, sơ đồ MSI PRO B660M-A DDR4 và quy trình lắp ráp. Mức đạt yêu cầu: 7/10 câu (70%).
-              </Txt>
-            </Card>
-          )}
-
-          <QuizList
-            questions={theoryQuiz}
-            answers={answers}
-            submitted={submitted}
-            onSelect={(qid, optIdx) =>
-              setAnswers((prev) => ({ ...prev, [qid]: optIdx }))
-            }
-          />
-
-          {!submitted && (
-            <View style={styles.stack}>
-              <Button
-                label={
-                  answeredCount < theoryQuiz.length
-                    ? `Trả lời đủ ${theoryQuiz.length} câu để nộp (${answeredCount}/${theoryQuiz.length})`
-                    : 'Nộp bài Quizz & Xem điểm'
-                }
-                icon="check-circle-outline"
-                disabled={answeredCount < theoryQuiz.length}
-                onPress={() => setSubmitted(true)}
-              />
+          <Card style={styles.group}>
+            <View style={styles.spread}>
+              <Txt kind="heading">{t('quiz.hubTitle')}</Txt>
+              <Chip tone={passedLessonCount === theoryModules.length ? 'green' : 'primary'}>
+                {passedLessonCount}/{theoryModules.length}
+              </Chip>
             </View>
-          )}
+            <Txt kind="muted">{t('quiz.hubDetail')}</Txt>
+            <Button
+              variant="accent"
+              fullWidth
+              icon="school-outline"
+              label={t('quiz.finalQuizOpen', { count: theoryQuiz.length })}
+              onPress={() => router.push({ pathname: '/quiz/[id]', params: { id: 'final' } })}
+            />
+          </Card>
+
+          <View style={styles.stack}>
+            {theoryModules.map((mod) => {
+              const saved = scoreById.get(mod.id);
+              return (
+                <ActionRow
+                  key={mod.id}
+                  icon="help-circle-outline"
+                  title={`${isEn ? 'Lesson' : 'Bài'} ${mod.order} · ${mod.title}`}
+                  detail={
+                    saved
+                      ? `${mod.quiz.length} ${isEn ? 'questions' : 'câu'} · ${t('quiz.bestScore', { pct: saved.bestPercentage })}`
+                      : `${mod.quiz.length} ${isEn ? 'questions' : 'câu'} · ${t('quiz.notTaken')}`
+                  }
+                  trailing={
+                    <Chip tone={saved ? (saved.passed ? 'green' : 'warn') : 'neutral'}>
+                      {saved
+                        ? saved.passed
+                          ? t('quiz.passedShort', { correct: saved.correct, total: saved.total })
+                          : t('quiz.failedShort', {
+                              correct: saved.correct,
+                              total: saved.total,
+                              pct: saved.percentage,
+                            })
+                        : t('learn.theoryQuizCount', { count: mod.quiz.length })}
+                    </Chip>
+                  }
+                  onPress={() => router.push({ pathname: '/quiz/[id]', params: { id: mod.id } })}
+                />
+              );
+            })}
+
+            <ActionRow
+              icon="trophy-outline"
+              title={t('quiz.finalTitle')}
+              detail={
+                finalSaved
+                  ? `${theoryQuiz.length} ${isEn ? 'questions' : 'câu'} · ${t('quiz.bestScore', { pct: finalSaved.bestPercentage })}`
+                  : t('quiz.finalSubtitle')
+              }
+              trailing={
+                <Chip tone={finalSaved ? (finalSaved.passed ? 'green' : 'warn') : 'primary'}>
+                  {finalSaved
+                    ? finalSaved.passed
+                      ? t('quiz.passedShort', { correct: finalSaved.correct, total: finalSaved.total })
+                      : t('quiz.failedShort', {
+                          correct: finalSaved.correct,
+                          total: finalSaved.total,
+                          pct: finalSaved.percentage,
+                        })
+                    : t('learn.theoryQuizCount', { count: theoryQuiz.length })}
+                </Chip>
+              }
+              onPress={() => router.push({ pathname: '/quiz/[id]', params: { id: 'final' } })}
+            />
+          </View>
         </View>
       )}
     </Screen>

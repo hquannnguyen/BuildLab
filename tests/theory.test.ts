@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { recordQuizScore } from '../src/domain/learning.ts';
 import {
   assemblyProcessSteps,
   gradeQuestions,
   gradeTheoryQuiz,
+  theoryModuleById,
   theoryModules,
   theoryQuiz,
 } from '../src/domain/theory.ts';
@@ -43,22 +45,49 @@ test('theory modules cover 7 hardware areas with MSI diagrams, videos, and mini-
       }
     }
     assert.ok(mod.video.id.length === 11);
-    assert.ok(mod.quiz.length >= 2);
+    assert.equal(mod.quiz.length, 10, `Expected exactly 10 quiz questions for ${mod.id}`);
     for (const q of mod.quiz) {
       assert.equal(q.options.length, 4);
       assert.ok(q.correctIndex >= 0 && q.correctIndex <= 3);
-      assert.ok(q.explanation.length > 15);
+      assert.ok(q.explanation.length > 20);
     }
     const perfect = Object.fromEntries(mod.quiz.map((q) => [q.id, q.correctIndex]));
     assert.deepEqual(gradeQuestions(mod.quiz, perfect), {
-      correct: mod.quiz.length,
-      total: mod.quiz.length,
+      correct: 10,
+      total: 10,
       percentage: 100,
+      passed: true,
+    });
+    const sixOfTen = Object.fromEntries(
+      mod.quiz.map((q, idx) => [q.id, idx < 6 ? q.correctIndex : (q.correctIndex + 1) % 4]),
+    );
+    assert.deepEqual(gradeQuestions(mod.quiz, sixOfTen), {
+      correct: 6,
+      total: 10,
+      percentage: 60,
+      passed: false,
+    });
+    const sevenOfTen = Object.fromEntries(
+      mod.quiz.map((q, idx) => [q.id, idx < 7 ? q.correctIndex : (q.correctIndex + 1) % 4]),
+    );
+    assert.deepEqual(gradeQuestions(mod.quiz, sevenOfTen), {
+      correct: 7,
+      total: 10,
+      percentage: 70,
       passed: true,
     });
     assert.ok(mod.specsToCheck.length >= 3);
     assert.ok(mod.commonMistake.length > 15);
   });
+
+  const allIds = [
+    ...theoryModules.flatMap((mod) => mod.quiz.map((q) => q.id)),
+    ...theoryQuiz.map((q) => q.id),
+  ];
+  assert.equal(allIds.length, 80);
+  assert.equal(new Set(allIds).size, 80);
+  assert.equal(theoryModuleById('cpu')?.order, 2);
+  assert.equal(theoryModuleById('missing'), undefined);
 });
 
 test('assembly process diagram covers 4 phases across 8 ordered steps with visuals', () => {
@@ -98,4 +127,25 @@ test('theory quiz defines 10 valid questions and grades pass/fail at 70%', () =>
   assert.deepEqual(gradeTheoryQuiz(sixCorrectAnswers), { correct: 6, total: 10, percentage: 60, passed: false });
   assert.deepEqual(gradeTheoryQuiz(sevenCorrectAnswers), { correct: 7, total: 10, percentage: 70, passed: true });
   assert.deepEqual(gradeTheoryQuiz(perfectAnswers), { correct: 10, total: 10, percentage: 100, passed: true });
+});
+
+test('recordQuizScore tracks bestPercentage, pass state, and attempt count per quizId', () => {
+  const first = recordQuizScore([], 'board', 8, 10, 1000);
+  assert.equal(first.entry.percentage, 80);
+  assert.equal(first.entry.passed, true);
+  assert.equal(first.entry.bestPercentage, 80);
+  assert.equal(first.entry.attempts, 1);
+
+  const lower = recordQuizScore(first.nextScores, 'board', 5, 10, 2000);
+  assert.equal(lower.entry.percentage, 50);
+  assert.equal(lower.entry.passed, false);
+  assert.equal(lower.entry.bestPercentage, 80);
+  assert.equal(lower.entry.attempts, 2);
+  assert.equal(lower.nextScores.length, 1);
+
+  const higher = recordQuizScore(lower.nextScores, 'board', 9, 10, 3000);
+  assert.equal(higher.entry.percentage, 90);
+  assert.equal(higher.entry.passed, true);
+  assert.equal(higher.entry.bestPercentage, 90);
+  assert.equal(higher.entry.attempts, 3);
 });
