@@ -419,6 +419,8 @@ export const steps = [
   { id: 'S05', category: 'storage', title: 'Kết nối ổ lưu trữ', requires: ['S01'], action: 'Nhận diện vị trí và giao tiếp của ổ đã chọn. Trong mẫu, ổ SATA và ổ NVMe có đường kết nối khác nhau.', note: 'M.2 là dạng vật lý. Kiểm tra riêng giao tiếp mà khe hỗ trợ.' },
   { id: 'S06', category: 'psu', title: 'Đặt bộ nguồn vào vỏ', requires: ['S03', 'S04', 'S05'], action: 'Nhận diện khoang PSU và đầu cấp nguồn bo mạch.', note: 'Đặt nguồn vào khoang đáy trước khi đi dây.' },
   { id: 'S07', category: 'psu', title: 'Đi dây nguồn & tín hiệu', requires: ['S06'], action: 'Cắm bó dây 24-pin ATX_PWR1, 8-pin CPU_PWR1, dây quạt CPU_FAN1, cáp SATA (nếu dùng) và cụm JFP1.', note: 'Kiểm tra khớp lẫy khóa nhựa trên từng đầu cắm trước khi cấp điện bật máy.' },
+  { id: 'S08', category: 'gpu', title: 'Lắp card đồ họa (GPU)', requires: ['S07'], action: 'Tìm khe PCIe x16 gần CPU nhất, đặt card thẳng vào khe rồi ấn đến khi ngàm khóa kêu tách. Cắm dây nguồn phụ PCIe từ PSU.', note: 'Tháo nắp chắn khe PCIe ở mặt sau vỏ trước, bắt vít giữ card sau khi cắm. Nếu cấu hình chưa chọn card, bước này dùng card mẫu.' },
+  { id: 'S09', category: 'case', title: 'Đóng vỏ và kiểm tra cuối', requires: ['S08'], action: 'Đặt nắp hông vào khung vỏ, trượt vào ngàm rồi siết vít phía sau.', note: 'Trước khi đóng, kiểm tra không còn dây vướng quạt, mọi đầu cắm đã khóa lẫy và không còn vít rơi trong vỏ.' },
 ] as const;
 
 export type StepId = typeof steps[number]['id'];
@@ -431,6 +433,8 @@ const stepTextEn: Record<StepId, { action: string; note: string }> = {
   S05: { action: 'Identify the position and interface of the chosen drive. In the sample, SATA and NVMe drives use different connections.', note: 'M.2 is a physical form factor. Check the interface the slot supports separately.' },
   S06: { action: 'Identify the PSU compartment and the motherboard power connectors.', note: 'Place the PSU in the bottom compartment before routing the cables.' },
   S07: { action: 'Plug in the 24-pin ATX_PWR1, the 8-pin CPU_PWR1, the CPU_FAN1 fan cable, the SATA cable (if used) and the JFP1 header.', note: 'Check the plastic latch on every connector before powering on.' },
+  S08: { action: 'Find the PCIe x16 slot closest to the CPU, push the card straight into it until the latch clicks. Plug in the PCIe auxiliary power cable from the PSU.', note: 'Remove the PCIe slot cover on the back of the case first and screw the card in afterwards. If the build has no graphics card yet, this step uses a sample card.' },
+  S09: { action: 'Fit the side panel onto the case frame, slide it into its tabs and tighten the screws at the back.', note: 'Before closing, check that no cable touches a fan, every connector latch is locked and no screw is left inside the case.' },
 };
 export const stepText = (id: StepId, locale: Locale = 'vi') => {
   const item = steps.find((step) => step.id === id) ?? steps[0];

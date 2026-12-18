@@ -47,7 +47,7 @@ test('chatbot diagnoses active build compatibility, power advisory, and guided p
   };
   const okReply = answerChatOffline('Kiểm tra cấu hình của tôi', { activeBuild: readyBuild });
   assert.match(okReply.text, /4\/4 quy tắc/);
-  assert.match(okReply.text, /1\/7 bước/);
+  assert.match(okReply.text, /1\/9 bước/);
   assert.equal(okReply.actions[0]?.pathname, '/assembly/[id]');
 
   const stepReply = answerChatOffline('Tại sao bước S04 bị khóa?');

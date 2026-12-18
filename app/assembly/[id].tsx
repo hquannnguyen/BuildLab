@@ -56,7 +56,7 @@ export default function Assembly() {
   const visible = stepById(selected);
   const missing = visible ? unmet(visible, build.completed) : [];
   const count = build.completed.length;
-  const placed = build.completed.map((stepId) => assemblyLesson(stepId, build.selection));
+  const placed = build.completed.map((stepId) => assemblyLesson(stepId, build.selection, locale));
   const next = resumeStep(build.completed);
   const activeStepNumber = visible ? steps.findIndex((s) => s.id === visible.id) + 1 : steps.length;
 
@@ -110,7 +110,6 @@ export default function Assembly() {
           </Card>
         ) : (
           <WorkshopStep
-            key={visible.id}
             build={build}
             step={visible.id}
             save={saveBuild}

@@ -339,7 +339,7 @@ function replyActiveBuildOrRules(q: string, context?: ChatContext): ChatReply | 
       text: `${summary}${stepText}`,
       suggestions: conflicts.length
         ? ['Cố lắp linh kiện xung đột sẽ bị gì?', 'Quy tắc C01, C02, C03 là gì?']
-        : ['Tại sao phải lắp Mainboard trước nguồn PSU?', 'Thứ tự 7 bước lắp ráp chuẩn là gì?'],
+        : ['Tại sao phải lắp Mainboard trước nguồn PSU?', 'Thứ tự 9 bước lắp ráp chuẩn là gì?'],
       actions: [activeBuildAction(build, 'vi')],
     };
   }
@@ -426,7 +426,7 @@ function replyAssemblyOrder(q: string, context?: ChatContext): ChatReply | null 
           `• What to do: ${text.action}`,
           `• Technical note: ${text.note}`,
         ].join('\n'),
-        suggestions: ['What is the standard order of the 7 assembly steps?', 'Why install the motherboard before the PSU?'],
+        suggestions: ['What is the standard order of the 9 assembly steps?', 'Why install the motherboard before the PSU?'],
         actions: context?.activeBuild ? [activeBuildAction(context.activeBuild, locale)] : [{ label: 'Open the process diagram', pathname: '/theory' }],
       };
     }
@@ -443,7 +443,7 @@ function replyAssemblyOrder(q: string, context?: ChatContext): ChatReply | null 
           `• Thao tác cần làm: ${step.action}`,
           `• Lưu ý kỹ thuật: ${step.note}`,
         ].join('\n'),
-        suggestions: ['Thứ tự 7 bước lắp ráp chuẩn là gì?', 'Tại sao phải lắp Mainboard trước nguồn PSU?'],
+        suggestions: ['Thứ tự 9 bước lắp ráp chuẩn là gì?', 'Tại sao phải lắp Mainboard trước nguồn PSU?'],
         actions: context?.activeBuild ? [activeBuildAction(context.activeBuild)] : [{ label: 'Xem Sơ đồ quy trình', pathname: '/theory' }],
       };
     }
@@ -468,11 +468,15 @@ function replyAssemblyOrder(q: string, context?: ChatContext): ChatReply | null 
       'mainboard truoc',
       'thu tu lap',
       '7 buoc',
+      'lap gpu',
+      'dong vo',
       'cac buoc lap',
       'quy trinh lap',
       'motherboard before psu',
       'assembly order',
       '7 steps',
+      '9 steps',
+      '9 buoc',
       'prerequisite',
       'step order',
     ])
@@ -484,11 +488,11 @@ function replyAssemblyOrder(q: string, context?: ChatContext): ChatReply | null 
       });
       return {
         source: 'local',
-        topic: '7-Step Prerequisite Order (S01–S07)',
+        topic: '9-Step Prerequisite Order (S01–S09)',
         text: [
           'BuildLab enforces a prerequisite DAG so parts do not block clearances or damage pins:',
           ...list,
-          'Example: S04 (Mount CPU Cooler) stays locked until S02 (Seat CPU) is done; S06 (Mount PSU) unlocks only after S03, S04, and S05 finish so PSU cable bundles do not get in the way.',
+          'Example: S04 (Mount CPU Cooler) stays locked until S02 (Seat CPU) is done; S06 (Mount PSU) unlocks only after S03, S04, and S05 finish so PSU cable bundles do not get in the way. S08 (graphics card) comes after the cabling, and S09 closes the case last.',
         ].join('\n'),
         suggestions: ['Is my current PC build compatible?', 'What happens if CMOS battery dies?'],
         actions: [
@@ -502,11 +506,11 @@ function replyAssemblyOrder(q: string, context?: ChatContext): ChatReply | null 
     });
     return {
       source: 'local',
-      topic: 'Đồ thị điều kiện tiên quyết 7 bước (S01–S07)',
+      topic: 'Đồ thị điều kiện tiên quyết 9 bước (S01–S09)',
       text: [
         'Trong BuildLab, thứ tự lắp được kiểm soát bằng đồ thị tiên quyết để tránh cấn linh kiện và hư hỏng chân cắm:',
         ...list,
-        'Ví dụ: S04 (Lắp tản nhiệt CPU) bị khóa cho tới khi xong S02 (Lắp CPU); S06 (Đặt PSU) chỉ mở khi đã hoàn tất S03, S04 và S05 để tránh bó dây PSU vướng tay.',
+        'Ví dụ: S04 (Lắp tản nhiệt CPU) bị khóa cho tới khi xong S02 (Lắp CPU); S06 (Đặt PSU) chỉ mở khi đã hoàn tất S03, S04 và S05 để tránh bó dây PSU vướng tay. S08 (card đồ họa) đi sau bước đi dây và S09 đóng vỏ ở cuối cùng.',
       ].join('\n'),
       suggestions: ['Chi tiết bước S07 đi dây nguồn', 'Cấu hình hiện tại của tôi ổn chưa?'],
       actions: [
@@ -749,7 +753,7 @@ function replyTheoryTopic(q: string): ChatReply | null {
           ...bestSec.bullets.slice(0, 3).map((b) => `• ${b}`),
           `• Lưu ý lỗi thường gặp: ${bestMod.commonMistake}`,
         ].join('\n'),
-        suggestions: ['Thứ tự 7 bước lắp ráp chuẩn là gì?', 'Làm Quiz 10 câu ở đâu?'],
+        suggestions: ['Thứ tự 9 bước lắp ráp chuẩn là gì?', 'Làm Quiz 10 câu ở đâu?'],
         actions: [{ label: 'Mở Lý thuyết & Sơ đồ MSI', pathname: '/theory' }],
       };
     }
@@ -811,7 +815,7 @@ export function answerChatOffline(question: string, context?: ChatContext): Chat
           'Hi! I am the BuildLab Assistant — running 100% offline on your device to help with:',
           '• Checking your active PC build (C01 Socket, C02 RAM, C03 Storage & PSU wattage advisory).',
           '• Exploring 17 PC components in Lab 3 (Northbridge, Southbridge, CMOS battery, IDE/SATA, Rear I/O...) and 12 custom liquid-cooling modules in Lab 4.',
-          '• 7-step guided assembly prerequisites (S01–S07) and MSI motherboard header guides.' + scoreLine,
+          '• 9-step guided assembly prerequisites (S01–S09) and MSI motherboard header guides.' + scoreLine,
         ].join('\n'),
         suggestions: [...defaultQuickPromptsEn.slice(0, 4)],
         actions: context?.activeBuild ? [activeBuildAction(context.activeBuild, 'en')] : [],
@@ -827,7 +831,7 @@ export function answerChatOffline(question: string, context?: ChatContext): Chat
         'Chào bạn! Tôi là Trợ giảng BuildLab — có thể giải đáp 100% ngoại tuyến ngay trên thiết bị về:',
         '• Phân tích cấu hình PC đang chọn (Socket C01, RAM C02, Ổ lưu trữ C03 & công suất nguồn PSU).',
         '• Kiến thức 17 bộ phận PC Bài 3 (Northbridge, Southbridge, Pin CMOS, cổng IDE/SATA, Rear I/O...) và 12 cụm tản nước Custom Bài 4.',
-        '• Điều kiện tiên quyết 7 bước lắp ráp (S01–S07) và sơ đồ chân bo mạch MSI.' + scoreLine,
+        '• Điều kiện tiên quyết 9 bước lắp ráp (S01–S09) và sơ đồ chân bo mạch MSI.' + scoreLine,
       ].join('\n'),
       suggestions: [...defaultQuickPrompts.slice(0, 4)],
       actions: context?.activeBuild ? [activeBuildAction(context.activeBuild, 'vi')] : [],
@@ -850,7 +854,7 @@ export function answerChatOffline(question: string, context?: ChatContext): Chat
             'Try asking specifically about:',
             '• Checking your current PC build, C01/C02/C03 conflicts, or PSU wattage.',
             '• Lab 3 components (CMOS battery, IDE port, Northbridge, Southbridge, Rear I/O, HDD/SSD) or Lab 4 Custom Water Cooling.',
-            '• 7-step prerequisite order (S01–S07), NVMe vs SATA vs HDD, or JFP1/DIMMA2.',
+            '• 9-step prerequisite order (S01–S09), NVMe vs SATA vs HDD, or JFP1/DIMMA2.',
           ].join('\n'),
           suggestions: [...defaultQuickPromptsEn.slice(0, 4)],
           actions: [
@@ -866,7 +870,7 @@ export function answerChatOffline(question: string, context?: ChatContext): Chat
             'Bạn thử hỏi cụ thể hơn theo một trong các chủ đề sau:',
             '• Kiểm tra cấu hình hiện tại, xung đột C01/C02/C03 hoặc chọn công suất PSU.',
             '• Giải thích linh kiện Bài 3 (VD: Pin CMOS, Cổng IDE, Northbridge, Southbridge, Rear I/O, HDD/SSD) hoặc Tản nước Custom Bài 4.',
-            '• Thứ tự lắp ráp S01–S07, chân cắm JFP1, DIMMA2 hoặc quy tắc Quiz/Luyện tập.',
+            '• Thứ tự lắp ráp S01–S09, chân cắm JFP1, DIMMA2 hoặc quy tắc Quiz/Luyện tập.',
           ].join('\n'),
           suggestions: [...defaultQuickPrompts.slice(0, 4)],
           actions: [

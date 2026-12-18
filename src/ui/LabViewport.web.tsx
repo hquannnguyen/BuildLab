@@ -4,20 +4,22 @@ import Svg, { Path } from 'react-native-svg';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { slots } from '../domain/assembly';
+import { slotText } from '../domain/assembly';
 import type { AssetId, SceneFocus, SlotId } from '../domain/assembly';
-import { getPart } from '../domain/catalog';
+import { getCatalogPart, getPart } from '../domain/catalog';
 import type { Selection } from '../domain/catalog';
+import { useI18n } from './i18n';
 import { IconButton, Txt, styles, useColors } from './kit';
-import { buildCaseWiringHarnessParts, buildCpuVariantGroup, buildMotherboardGroup, buildNvmeVariantGroup, buildSingleCableGroup, buildWorkbenchStageGroup, cloneGlbSubtree, loadModelGltf } from './pcThreeAssets';
+import { buildCaseWiringHarnessParts, buildCpuVariantGroup, buildGpuGroup, buildMotherboardGroup, buildNvmeVariantGroup, buildSingleCableGroup, buildWorkbenchStageGroup, cloneGlbSubtree, loadModelGltf } from './pcThreeAssets';
 
-type Vec = readonly [number, number, number];
-type Mesh = { vertices: Vec[]; triangles: [number, number, number, number][]; colors: string[] };
-type Placement = { asset: AssetId; target: SlotId };
+
+
+
+import type { Vec, Mesh, Placement } from './sceneShared';
 const fallbackMeshes: Partial<Record<AssetId, Mesh>> = require('../../assets/lab-meshes.json');
 
 const VIEW_W = 560;
-const VIEW_H = 410;
+const VIEW_H = 470;
 
 const BOARD_SEATED_POS = new THREE.Vector3(0.030, 0.282, -0.055);
 const CASE_TARGET = new THREE.Vector3(0.0, 0.235, 0.0);
@@ -25,7 +27,7 @@ const CASE_BENCH_TARGET = new THREE.Vector3(-0.04, 0.14, -0.06);
 const BOARD_TARGET = new THREE.Vector3(0.005, 0.282, -0.055);
 
 const CASE_CAM_POS = new THREE.Vector3(-0.56, 0.34, 0.36);
-const CASE_BENCH_CAM_POS = new THREE.Vector3(-1.72, 0.84, -0.06);
+const CASE_BENCH_CAM_POS = new THREE.Vector3(-1.5, 0.76, -0.06);
 const BOARD_CAM_POS = new THREE.Vector3(-0.34, 0.31, 0.04);
 
 function computeDeskPlacement(
@@ -91,6 +93,7 @@ export function WorkshopScene({
   onInspectPart?(asset: AssetId): void;
   onDropPart?(asset: AssetId, target: SlotId | null): void;
 }) {
+  const { t, locale } = useI18n();
   const c = useColors();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -110,6 +113,7 @@ export function WorkshopScene({
   const controlsRef = useRef<OrbitControls | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const pinElementsRef = useRef<Partial<Record<SlotId, HTMLDivElement | null>>>({});
+  const camGoalRef = useRef<{ target: THREE.Vector3; pos: THREE.Vector3 } | null>(null);
 
   const slotLocalAnchors = useRef<Record<SlotId, { parent: 'case' | 'board'; pos: THREE.Vector3 }>>({
     tray: { parent: 'case', pos: new THREE.Vector3(0.025, 0.365, -0.095) },
@@ -120,7 +124,12 @@ export function WorkshopScene({
     sata: { parent: 'case', pos: new THREE.Vector3(0.036, 0.145, 0.145) },
     power: { parent: 'case', pos: new THREE.Vector3(0.002, 0.055, -0.125) },
     cables: { parent: 'case', pos: new THREE.Vector3(0.025, 0.360, 0.115) },
+    pcie: { parent: 'board', pos: new THREE.Vector3(-0.084, 0.014, -0.044) },
+    panel: { parent: 'case', pos: new THREE.Vector3(0.0, 0.24, 0.2) },
   }).current;
+  type ViewMode = 'all' | 'part' | 'slot';
+  const focusRef = useRef<(mode: ViewMode) => void>(() => {});
+  const [viewMode, setViewMode] = useState<ViewMode>('part');
 
   // Move camera smoothly when focus or workbench changes
   useEffect(() => {
@@ -134,6 +143,23 @@ export function WorkshopScene({
     camera.position.copy(camPos);
     controls.update();
   }, [focus, showWorkbench]);
+
+  // Frame the held part whenever the step (or focus) changes
+  useEffect(() => {
+    if (!ready) return;
+    setViewMode('part');
+    // Wait for the next drawn frame: that is when the part moves to its waiting place
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => focusRef.current('part')));
+    return () => cancelAnimationFrame(frame);
+  }, [ready, currentAsset, focus, showWorkbench]);
+
+  // Once the current part is installed, pull back so the result is visible
+  const currentPlaced = Boolean(currentAsset) && placed.some((entry) => entry.asset === currentAsset);
+  useEffect(() => {
+    if (!ready || !currentPlaced) return;
+    setViewMode('all');
+    focusRef.current('all');
+  }, [ready, currentPlaced]);
 
   useEffect(() => {
     const container = hostRef.current;
@@ -176,6 +202,7 @@ export function WorkshopScene({
     controls.target.copy(stateRef.current.focus === 'case' ? (initBench ? CASE_BENCH_TARGET : CASE_TARGET) : BOARD_TARGET);
     controls.update();
     controlsRef.current = controls;
+    controls.addEventListener('start', () => { camGoalRef.current = null; });
 
     // Studio Lighting + Floor Shadow Catcher
     const hemi = new THREE.HemisphereLight(0xdff5ea, 0x16261f, 0.55);
@@ -247,7 +274,7 @@ export function WorkshopScene({
       board: boardMountGroup,
     };
     const deskStandby: Partial<Record<'cpu' | 'ram' | 'cooler' | 'nvme' | 'cables', THREE.Group>> = {};
-    const caseDeskPoses: Partial<Record<'sata' | 'psu' | 'cables', { pos: THREE.Vector3; quat: THREE.Quaternion }>> = {};
+    const caseDeskPoses: Partial<Record<'sata' | 'psu' | 'cables' | 'panel', { pos: THREE.Vector3; quat: THREE.Quaternion }>> = {};
     const cablesSeatedPos = new THREE.Vector3(0, 0, 0);
     const cablesSeatedQuat = new THREE.Quaternion();
 
@@ -310,6 +337,36 @@ export function WorkshopScene({
           }
         });
         caseRoot.add(pcCase);
+
+        // 1b. Side panel: a draggable copy of the glass panel waits on the bench until step S09
+        if (glassNode) {
+          pcCase.updateMatrixWorld(true);
+          const glassBox = new THREE.Box3().setFromObject(glassNode);
+          if (!glassBox.isEmpty()) glassBox.getCenter(slotLocalAnchors.panel.pos);
+          const glassClone = (glassNode as THREE.Object3D).clone() as THREE.Mesh;
+          glassClone.matrix.copy(glassNode.matrixWorld);
+          glassClone.matrix.decompose(glassClone.position, glassClone.quaternion, glassClone.scale);
+          if (glassClone.material) {
+            const m = (glassClone.material as THREE.MeshStandardMaterial).clone();
+            m.transparent = true;
+            m.opacity = 0.5;
+            m.depthWrite = false;
+            m.color = new THREE.Color('#9fdcc4');
+            glassClone.material = m;
+          }
+          if (glassClone.geometry) {
+            glassClone.add(new THREE.LineSegments(
+              new THREE.EdgesGeometry(glassClone.geometry),
+              new THREE.LineBasicMaterial({ color: 0x9ef5c8 }),
+            ));
+          }
+          const panelGroup = new THREE.Group();
+          panelGroup.add(glassClone);
+          scene.add(panelGroup);
+          partGroups.panel = panelGroup;
+          tagAsset(panelGroup, 'panel');
+          caseDeskPoses.panel = computeDeskPlacement(panelGroup, new THREE.Euler(0, 0, 0), -0.30, 0.002, 0.12);
+        }
 
         // 2. CPU (variant-aware: Intel LGA1700 vs AMD AM4 gold pins vs AMD AM5)
         const pickedCpu = getPart(selection?.cpu);
@@ -385,6 +442,16 @@ export function WorkshopScene({
         tagAsset(psuGroup, 'psu');
         caseDeskPoses.psu = computeDeskPlacement(psuGroup, new THREE.Euler(0, Math.PI / 2, 0), -0.04, 0.002, -0.70);
 
+        // 7b. Graphics card: seated in the PCIe x16 slot of the board
+        const pickedGpu = getCatalogPart(selection?.gpu) ?? getCatalogPart('GPU_RTX4060');
+        const gpuGroup = new THREE.Group();
+        const gpuMesh = buildGpuGroup(pickedGpu?.category === 'gpu' && pickedGpu.variant === 'triple');
+        gpuMesh.position.set(0.019, 0.195, -0.087);
+        gpuGroup.add(gpuMesh);
+        scene.add(gpuGroup);
+        partGroups.gpu = gpuGroup;
+        tagAsset(gpuGroup, 'gpu');
+
         // 8. Full Power & Signal Cable Harness (24-pin ATX, 8-pin CPU, SATA, Front I/O JFP1/USB3, CPU_FAN1)
         const withSata = pickedDrive?.category === 'storage' && pickedDrive.storageInterface === 'SATA';
         const cablesHarness = buildCaseWiringHarnessParts({ withGpu: false, withSata }).all;
@@ -433,6 +500,45 @@ export function WorkshopScene({
         setReady(true);
       });
 
+    const slotOfAsset: Record<AssetId, SlotId> = {
+      board: 'tray', cpu: 'socket', ram: 'dimm', cooler: 'cooler', nvme: 'nvme', sata: 'sata',
+      psu: 'power', cables: 'cables', gpu: 'pcie', panel: 'panel',
+    };
+    focusRef.current = (mode) => {
+      const st = stateRef.current;
+      const asset = st.currentAsset;
+      const dir = camera.position.clone().sub(controls.target).normalize();
+      const benchOn = st.focus === 'case' && st.showWorkbench;
+      let target = (st.focus === 'case' ? (benchOn ? CASE_BENCH_TARGET : CASE_TARGET) : BOARD_TARGET).clone();
+      let dist = st.focus === 'case' ? (benchOn ? CASE_BENCH_CAM_POS.distanceTo(CASE_BENCH_TARGET) : CASE_CAM_POS.distanceTo(CASE_TARGET)) : BOARD_CAM_POS.distanceTo(BOARD_TARGET);
+      if (mode === 'all' && asset === 'gpu' && st.focus === 'board') {
+        // keep both the board and the card waiting below it in frame
+        target = new THREE.Vector3(0.0, 0.22, -0.08);
+        dist = 0.62;
+      } else if (asset && mode === 'part') {
+        // Desk copies are only on show with the workbench; close to the board the real part waits beside its slot
+        const obj = (benchOn ? deskStandby[asset as keyof typeof deskStandby] : undefined) ?? partGroups[asset];
+        if (obj) {
+          obj.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(obj);
+          if (!box.isEmpty()) {
+            if (st.focus === 'board') {
+              const anchor = slotLocalAnchors[slotOfAsset[asset]];
+              box.expandByPoint(anchor.parent === 'board' ? boardMountGroup.localToWorld(anchor.pos.clone()) : anchor.pos);
+            }
+            target = box.getCenter(new THREE.Vector3());
+            dist = Math.min(1.1, Math.max(0.34, box.getSize(new THREE.Vector3()).length() * 2.1));
+          }
+        }
+      } else if (asset && mode === 'slot') {
+        const anchor = slotLocalAnchors[slotOfAsset[asset]];
+        target = anchor.pos.clone();
+        if (anchor.parent === 'board') boardMountGroup.localToWorld(target);
+        dist = st.focus === 'board' ? 0.34 : 0.62;
+      }
+      camGoalRef.current = { target, pos: target.clone().addScaledVector(dir, dist) };
+    };
+
     const handleResize = () => {
       if (!container) return;
       const w = container.clientWidth || VIEW_W;
@@ -464,7 +570,19 @@ export function WorkshopScene({
       // Toggle case visibility based on focus
       caseRoot.visible = st.focus === 'case';
       if (glassNode) {
-        glassNode.visible = st.focus === 'case' && st.showGlass;
+        const panelClosed = st.placed.some((p) => p.asset === 'panel') && st.flight?.asset !== 'panel';
+        glassNode.visible = st.focus === 'case' && (st.showGlass || panelClosed);
+      }
+
+      // Smooth camera move toward the focus goal (cancelled as soon as the user orbits)
+      const goal = camGoalRef.current;
+      if (goal) {
+        const k = 1 - Math.exp(-dt * 6);
+        controls.target.lerp(goal.target, k);
+        camera.position.lerp(goal.pos, k);
+        if (controls.target.distanceTo(goal.target) < 0.002 && camera.position.distanceTo(goal.pos) < 0.004) {
+          camGoalRef.current = null;
+        }
       }
 
       // Gently spin case fans when PSU is installed
@@ -488,7 +606,7 @@ export function WorkshopScene({
         }
       });
 
-      (['board', 'cpu', 'ram', 'cooler', 'nvme', 'sata', 'psu', 'cables'] as AssetId[]).forEach((id) => {
+      (['board', 'cpu', 'ram', 'cooler', 'nvme', 'sata', 'psu', 'cables', 'gpu', 'panel'] as AssetId[]).forEach((id) => {
         const grp = partGroups[id];
         if (!grp) return;
         if (dragState?.obj === grp) {
@@ -520,10 +638,15 @@ export function WorkshopScene({
             grp.position.copy(BOARD_SEATED_POS);
             grp.quaternion.copy(boardSeatedQuat);
           }
-        } else if (id === 'sata' || id === 'psu' || id === 'cables') {
+        } else if (id === 'gpu') {
+          const waiting = st.currentAsset === 'gpu' && !isPlaced && !isFlying;
+          grp.visible = isPlaced || isFlying || waiting;
+          const rem = isFlying && st.flight ? 1 - st.flight.fraction : 0;
+          grp.position.set(waiting ? -0.14 : -rem * 0.14, 0, 0);
+        } else if (id === 'sata' || id === 'psu' || id === 'cables' || id === 'panel') {
           const drivePart = getPart(selection?.storage);
           const isSataActive = drivePart?.category === 'storage' && drivePart.storageInterface === 'SATA';
-          const showPendingDesk = benchOn && (id === 'psu' || (id === 'sata' && isSataActive));
+          const showPendingDesk = benchOn && (id === 'psu' || id === 'panel' || (id === 'sata' && isSataActive));
           const deskPose = caseDeskPoses[id];
           if (showPendingDesk && deskPose && !isPlaced && !isFlying) {
             grp.visible = true;
@@ -541,7 +664,7 @@ export function WorkshopScene({
               grp.quaternion.copy(cablesSeatedQuat);
             }
           } else {
-            grp.visible = isPlaced && showInBoardFocus;
+            grp.visible = id !== 'panel' && isPlaced && showInBoardFocus;
             grp.position.set(0, 0, 0);
             grp.quaternion.copy(cablesSeatedQuat);
           }
@@ -612,7 +735,7 @@ export function WorkshopScene({
         const sb = deskStandby[k];
         if (sb?.visible) candidates.push(sb);
       });
-      (['sata', 'psu', 'cpu', 'ram', 'cooler', 'nvme', 'cables'] as AssetId[]).forEach((id) => {
+      (['sata', 'psu', 'cpu', 'ram', 'cooler', 'nvme', 'cables', 'gpu', 'panel'] as AssetId[]).forEach((id) => {
         const grp = partGroups[id];
         if (grp?.visible) candidates.push(grp);
       });
@@ -803,6 +926,15 @@ export function WorkshopScene({
     controls.target.copy(focus === 'case' ? (isBench ? CASE_BENCH_TARGET : CASE_TARGET) : BOARD_TARGET);
     cam.position.copy(focus === 'case' ? (isBench ? CASE_BENCH_CAM_POS : CASE_CAM_POS) : BOARD_CAM_POS);
     controls.update();
+    camGoalRef.current = null;
+    setViewMode('all');
+    focusRef.current('all');
+  }
+
+  function changeView(mode: ViewMode) {
+    setViewMode(mode);
+    if (mode === 'all') resetCamera();
+    else focusRef.current(mode);
   }
 
   return (
@@ -825,7 +957,7 @@ export function WorkshopScene({
 
         {!ready && (
           <View style={{ position: 'absolute', left: 14, top: 14, backgroundColor: 'rgba(16, 42, 33, 0.85)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
-            <Txt kind="small" color="#D8F3E5">Đang tải mô hình 3D...</Txt>
+            <Txt kind="small" color="#D8F3E5">{t('workshop.loading3d')}</Txt>
           </View>
         )}
 
@@ -849,13 +981,13 @@ export function WorkshopScene({
               >
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Chọn vị trí ${slots[id].label}`}
+                  accessibilityLabel={t('workshop.pickSlotA11y', { label: slotText(id, locale).label })}
                   accessibilityState={{ selected: selected === id }}
                   onPress={() => onTarget(id)}
                   style={({ pressed }) => ({
-                    minWidth: 58,
-                    minHeight: 36,
-                    paddingHorizontal: 7,
+                    minWidth: 50,
+                    minHeight: 30,
+                    paddingHorizontal: 5,
                     justifyContent: 'center',
                     alignItems: 'center',
                     borderRadius: 9,
@@ -868,9 +1000,9 @@ export function WorkshopScene({
                   <Txt
                     kind="small"
                     color={pressedWrong || strong ? '#17392A' : '#F1FCF3'}
-                    style={{ fontWeight: '800', fontSize: 11 }}
+                    style={{ fontWeight: '800', fontSize: 10.5 }}
                   >
-                    {slots[id].short}
+                    {slotText(id, locale).short}
                   </Txt>
                 </Pressable>
               </div>
@@ -878,10 +1010,32 @@ export function WorkshopScene({
           })}
       </View>
 
-      <View style={styles.spread}>
-        <Txt kind="small" color={c.muted} style={{ flexShrink: 1 }}>
-          Nhấn linh kiện để xem thông tin · Kéo thả vào vị trí lắp · Kéo nền để xoay 360°
-        </Txt>
+      <View style={{ gap: 8 }}>
+        <View style={styles.wrap}>
+          {(['all', 'part', 'slot'] as const).map((mode) => (
+            <Pressable
+              key={mode}
+              accessibilityRole="button"
+              accessibilityState={{ selected: viewMode === mode }}
+              onPress={() => changeView(mode)}
+              style={({ pressed }) => ({
+                minHeight: 40,
+                paddingHorizontal: 12,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: viewMode === mode ? c.primary : c.line,
+                backgroundColor: viewMode === mode ? c.soft : c.surface,
+                justifyContent: 'center',
+                opacity: pressed ? 0.72 : 1,
+              })}
+            >
+              <Txt kind="small" color={viewMode === mode ? c.primary : c.muted} style={{ fontWeight: '700' }}>
+                {t(mode === 'all' ? 'workshop.viewAll' : mode === 'part' ? 'workshop.viewPart' : 'workshop.viewSlot')}
+              </Txt>
+            </Pressable>
+          ))}
+        </View>
+        <Txt kind="small" color={c.muted}>{t('workshop.sceneHint')}</Txt>
         <View style={styles.wrap}>
           {focus === 'case' && (
             <>
@@ -943,6 +1097,8 @@ const sizes: Record<AssetId, Vec> = {
   sata: [8.2, 6.8, 0.9],
   psu: [12.5, 7.1, 5.4],
   cables: [10, 8, 2],
+  gpu: [24, 4.4, 7.2],
+  panel: [47, 40, 0.5],
 };
 
 function boxFaces(x: number, y: number, z: number, w: number, d: number, h: number, top: string, side: string, side2 = side) {
@@ -966,6 +1122,21 @@ const boardPreview = [
   ...boxFaces(-17.5, -12.8, 0.74, 1.8, 7.4, 1.42, '#A1B8AE', '#5C776B'),
 ];
 
+const gpuPreview = [
+  ...boxFaces(-12, -2.2, 1.3, 24, 4.4, 7.2, '#3C464F', '#242A30', '#2E363D'),
+  ...boxFaces(-11, -1.7, 8.5, 22, 0.8, 0.3, '#76E0AA', '#3F8F6C'),
+  ...boxFaces(-8.5, -0.6, 8.5, 6, 3.4, 0.25, '#1B2025', '#12161A'),
+  ...boxFaces(1.5, -0.6, 8.5, 6, 3.4, 0.25, '#1B2025', '#12161A'),
+  ...boxFaces(-12.7, -2.2, 1.3, 0.7, 4.4, 6.6, '#A9B4BD', '#6C7781'),
+];
+const panelPreview = [
+  ...boxFaces(-23, -19, 0, 46, 1.2, 0.8, '#DDF7EA', '#7FA896'),
+  ...boxFaces(-23, 19, 0, 46, 1.2, 0.8, '#DDF7EA', '#7FA896'),
+  ...boxFaces(-23, -19, 0, 1.2, 39, 0.8, '#DDF7EA', '#7FA896'),
+  ...boxFaces(22, -19, 0, 1.2, 39, 0.8, '#DDF7EA', '#7FA896'),
+  ...boxFaces(-21.8, -17.8, 0.2, 43.6, 36.8, 0.3, '#6FB59B', '#4E8D76'),
+];
+
 export function AssetPreview({ asset }: { asset: AssetId }) {
   if (asset === 'cables') {
     return (
@@ -976,7 +1147,7 @@ export function AssetPreview({ asset }: { asset: AssetId }) {
       </Svg>
     );
   }
-  const yaw = 0.55, pitch = 0.59, zoom = asset === 'board' ? 0.95 : 1.62;
+  const yaw = 0.55, pitch = 0.59, zoom = asset === 'board' || asset === 'gpu' ? 0.95 : asset === 'panel' ? 0.5 : 1.62;
   const sinY = Math.sin(yaw), cosY = Math.cos(yaw), sinP = Math.sin(pitch), cosP = Math.cos(pitch);
   const scale = 10.3 * zoom;
   const project = ([x, y, z]: Vec) => {
@@ -992,7 +1163,11 @@ export function AssetPreview({ asset }: { asset: AssetId }) {
   const faces =
     asset === 'board'
       ? boardPreview
-      : (() => {
+      : asset === 'gpu'
+        ? gpuPreview
+        : asset === 'panel'
+          ? panelPreview
+          : (() => {
           const mesh = fallbackMeshes[asset];
           if (!mesh) return [];
           const sz = sizes[asset];

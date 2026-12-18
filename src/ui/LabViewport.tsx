@@ -1,29 +1,35 @@
 import { useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, View } from 'react-native';
-import Svg, { Circle, Path, Polyline } from 'react-native-svg';
-import { slots } from '../domain/assembly';
+import Svg, { Circle, Defs, Ellipse, Path, Polyline, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { slotText } from '../domain/assembly';
 import type { AssetId, SceneFocus, SlotId } from '../domain/assembly';
 import type { Selection } from '../domain/catalog';
+import { useI18n } from './i18n';
 import { IconButton, Txt, styles, useColors } from './kit';
 
-type Vec = readonly [number, number, number];
+
+import type { Vec, Mesh, Placement } from './sceneShared';
 type Pose = { yaw: number; pitch: number; zoom: number };
-type Face = { points: Vec[]; color: string; cull?: boolean };
-type Mesh = { vertices: Vec[]; triangles: [number, number, number, number][]; colors: string[] };
-type Placement = { asset: AssetId; target: SlotId };
+type Face = { points: Vec[]; color: string; cull?: boolean; opacity?: number; top?: boolean; lit?: boolean };
+
+
 const meshes: Partial<Record<AssetId, Mesh>> = require('../../assets/lab-meshes.json');
 
-const width = 560, height = 410;
+const width = 560, height = 470;
 const initial: Pose = { yaw: .45, pitch: .69, zoom: 1 };
 const boardTrace: Vec[] = [[-17, 4, .78], [-15, 2, .78], [-12, 2, .78], [-8, .9, .78]];
 const targets: Record<SlotId, Vec> = {
   tray: [-3.8, -2, .1], socket: [-10.2, -6.3, 1.28], dimm: [7.5, -4.4, 1.6],
   cooler: [-10.2, -6.3, 2.03], nvme: [-5.4, 3.9, 1.02],
   sata: [17.1, -.8, .04], power: [-8.0, 15, .1], cables: [9.5, 5.5, .85],
+  pcie: [-4.8, 5.75, 1.3], panel: [-.5, 1, 3.7],
 };
+// Pixel nudges (in SVG units) that keep nearby pins from covering each other
+const pinNudge: Partial<Record<SlotId, [number, number]>> = { pcie: [-14, 40], nvme: [10, -6] };
 const sizes: Record<AssetId, Vec> = {
   board: [31, 23, 1.1], cpu: [7.5, 7.4, 1], ram: [1.05, 12, 2.42],
   cooler: [10.1, 9.8, 5.2], nvme: [10.3, 2.75, .65], sata: [8.2, 6.8, .9], psu: [12.5, 7.1, 5.4], cables: [10, 8, 2],
+  gpu: [24, 4.4, 7.2], panel: [47, 40, .5],
 };
 
 function box(x: number, y: number, z: number, w: number, d: number, h: number, top: string, side: string, side2 = side): Face[] {
@@ -100,6 +106,31 @@ function projection(focus: SceneFocus, pose: Pose) {
 }
 
 function meshFaces(asset: AssetId, position: Vec): Face[] {
+  if (asset === 'gpu') {
+    const [x, y, z] = position;
+    return [
+      ...box(x - 12, y - 2.2, z, 24, 4.4, 7.2, '#3C464F', '#242A30', '#2E363D'),
+      ...box(x - 11, y - 1.7, z + 7.2, 22, .8, .3, '#76E0AA', '#3F8F6C'),
+      ...box(x - 8.5, y - .6, z + 7.2, 6, 3.4, .25, '#1B2025', '#12161A'),
+      ...box(x + 1.5, y - .6, z + 7.2, 6, 3.4, .25, '#1B2025', '#12161A'),
+      ...box(x - 12.7, y - 2.2, z, .7, 4.4, 6.6, '#A9B4BD', '#6C7781'),
+      ...box(x - 3.5, y - .3, z - .55, 8.5, .7, .6, '#D6B04D', '#8A6F2E'),
+    ];
+  }
+  if (asset === 'panel') {
+    const [x, y, z] = position;
+    const dx = x - targets.panel[0], dy = y - targets.panel[1];
+    const shift = (faces: Face[]): Face[] => faces.map((face) => ({ ...face, top: true,
+      points: face.points.map((p): Vec => [p[0] + dx, p[1] + dy, p[2] - targets.panel[2] + z]) }));
+    const zz = targets.panel[2];
+    return shift([
+      { points: [[-24, -19.6, zz], [23, -19.6, zz], [23, 21.4, zz], [-24, 21.4, zz]], color: '#9FDCC4', cull: true, opacity: .34 },
+      ...box(-24, -19.6, zz - .1, 47, 1, .5, '#DDF7EA', '#7FA896'),
+      ...box(-24, 20.4, zz - .1, 47, 1, .5, '#DDF7EA', '#7FA896'),
+      ...box(-24, -19.6, zz - .1, 1, 41, .5, '#DDF7EA', '#7FA896'),
+      ...box(22, -19.6, zz - .1, 1, 41, .5, '#DDF7EA', '#7FA896'),
+    ]);
+  }
   if (asset === 'cables') {
     const [x, y, z] = position;
     return [
@@ -118,7 +149,24 @@ function meshFaces(asset: AssetId, position: Vec): Face[] {
   const size = sizes[asset];
   const points = mesh.vertices.map((vertex): Vec =>
     [vertex[0] * size[0] + position[0], vertex[1] * size[1] + position[1], vertex[2] * size[2] + position[2]]);
-  return mesh.triangles.map(([a, b, c, material]) => ({ points: [points[a], points[b], points[c]], color: mesh.colors[material], cull: true }));
+  return mesh.triangles.map(([a, b, c, material]) => ({ points: [points[a], points[b], points[c]], color: mesh.colors[material], cull: true, lit: true }));
+}
+
+// Key light from above-left-front plus a cool fill from the opposite side, so curved parts read as 3D
+const keyLight = norm([-.38, -.5, .78]), fillLight = norm([.6, .35, .25]);
+function norm(v: Vec): Vec { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
+function shadeColor(hex: string, points: Vec[]) {
+  const [a, b, c] = points;
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  const n = norm([uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]);
+  const key = Math.max(0, n[0] * keyLight[0] + n[1] * keyLight[1] + n[2] * keyLight[2]);
+  const fill = Math.max(0, n[0] * fillLight[0] + n[1] * fillLight[1] + n[2] * fillLight[2]);
+  const k = .5 + .62 * key + .16 * fill;
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const v = parseInt(m[1], 16);
+  const ch = (shift: number, tint: number) => Math.min(255, Math.round(((v >> shift) & 255) * k + tint * fill * 14));
+  return `rgb(${ch(16, 0)},${ch(8, 1)},${ch(0, 2)})`;
 }
 
 function viewFaces(faces: Face[], project: ReturnType<typeof projection>) {
@@ -129,7 +177,7 @@ function viewFaces(faces: Face[], project: ReturnType<typeof projection>) {
     if (item.cull && winding < .025) return [];
     const path = points.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L');
     const depth = points.reduce((total, point) => total + point.depth, 0) / points.length;
-    return [{ path: 'M' + path + 'Z', color: item.color, depth }];
+    return [{ path: 'M' + path + 'Z', color: item.lit ? shadeColor(item.color, item.points) : item.color, depth: depth + (item.top ? 1000 : 0), opacity: item.opacity }];
   }).sort((a, b) => a.depth - b.depth);
 }
 
@@ -140,6 +188,7 @@ export function WorkshopScene({ focus, currentAsset: _currentAsset, placed, flig
   onInspectPart?(asset: AssetId): void;
   onDropPart?(asset: AssetId, target: SlotId | null): void;
 }) {
+  const { t, locale } = useI18n();
   const c = useColors();
   const [pose, setPose] = useState(initial);
   const storedPose = useRef(initial);
@@ -155,37 +204,48 @@ export function WorkshopScene({ focus, currentAsset: _currentAsset, placed, flig
   }), []);
   const project = projection(focus, pose);
   const components = placed.filter((entry) => entry.asset !== flight?.asset)
-    .filter((entry) => focus === 'case' || (entry.target !== 'sata' && entry.target !== 'power' && entry.target !== 'cables'))
+    .filter((entry) => focus === 'case' || (entry.target !== 'sata' && entry.target !== 'power' && entry.target !== 'cables' && entry.target !== 'panel'))
     .flatMap((entry) => meshFaces(entry.asset, targets[entry.target]));
   if (flight) {
     const [x, y, z] = targets[flight.target];
     const remaining = 1 - flight.fraction;
     components.push(...meshFaces(flight.asset, [x + remaining * (flight.asset === 'board' ? 3 : 8), y - 4 * remaining, z + 8 * remaining]));
   }
+  const shadowAt = project(focus === 'case' ? [0, 1, -1.6] : [-3.8, -2, -.4]);
+  const shadow = { x: shadowAt.x, y: shadowAt.y + 6, rx: (focus === 'case' ? 29 : 20) * (focus === 'case' ? 7.7 : 10.3) * pose.zoom };
   const visible = viewFaces([...(focus === 'case' ? caseBase : []), ...components], project);
   const boardPlaced = placed.some((entry) => entry.asset === 'board') && flight?.asset !== 'board';
   return <View style={styles.stack}>
     <View onLayout={(event) => setSize(event.nativeEvent.layout.width)} {...gestures.panHandlers}
       style={{ aspectRatio: width / height, width: '100%', backgroundColor: '#153C30', overflow: 'hidden', borderRadius: 15 }}>
       <Svg viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" pointerEvents="none">
+        <Defs>
+          <RadialGradient id="bg" cx="50%" cy="46%" r="72%">
+            <Stop offset="0" stopColor="#226F55" /><Stop offset="1" stopColor="#0D281F" />
+          </RadialGradient>
+        </Defs>
+        <Rect x={0} y={0} width={width} height={height} fill="url(#bg)" />
+        <Ellipse cx={shadow.x} cy={shadow.y} rx={shadow.rx} ry={shadow.rx * .36} fill="#04130E" fillOpacity={.34} />
         {Array.from({ length: 11 }, (_, row) => Array.from({ length: 16 }, (_, col) =>
           <Circle cx={17 + col * 35} cy={15 + row * 37} r={1.05} fill="#4A7763" key={`${row}:${col}`} />))}
-        {visible.map((face, index) => <Path key={index} d={face.path} fill={face.color} stroke={face.color} strokeWidth={.22} />)}
+        {visible.map((face, index) => <Path key={index} d={face.path} fill={face.color} fillOpacity={face.opacity ?? 1}
+          stroke={face.opacity ? 'none' : face.color} strokeWidth={.22} />)}
         {boardPlaced && focus === 'board' && <Polyline points={boardTrace.map(project).map((p) => `${p.x},${p.y}`).join(' ')}
           stroke="#7BB193" strokeWidth={1.1} fill="none" />}
       </Svg>
       {size > 0 && choices.map((id) => {
-        const p = project(targets[id]);
+        const base = project(targets[id]), [nx, ny] = pinNudge[id] ?? [0, 0];
+        const p = { x: base.x + nx, y: base.y + ny };
         const pressedWrong = selected === id && correct === false;
         const strong = highlighted === id || (selected === id && correct);
-        return <Pressable key={id} accessibilityRole="button" accessibilityLabel={`Chọn vị trí ${slots[id].label}`}
+        return <Pressable key={id} accessibilityRole="button" accessibilityLabel={t('workshop.pickSlotA11y', { label: slotText(id, locale).label })}
           accessibilityState={{ selected: selected === id }} onPress={() => onTarget(id)}
           style={({ pressed }) => ({ position: 'absolute', left: clamp(p.x * size / width - 31, 0, size - 63),
             top: clamp(p.y * size / width - 22, 0, height * size / width - 46), minWidth: 62, minHeight: 44,
             paddingHorizontal: 3, justifyContent: 'center', alignItems: 'center', borderRadius: 9, borderWidth: 2,
             backgroundColor: pressedWrong ? '#F6B9A4' : strong ? '#BDECCB' : '#1C5941',
             borderColor: pressedWrong ? '#FFE0CD' : '#BDECCB', opacity: pressed ? .70 : 1 })}>
-          <Txt kind="small" color={pressedWrong || strong ? '#17392A' : '#F1FCF3'} style={{ fontWeight: '800', fontSize: 11.5 }}>{slots[id].short}</Txt>
+          <Txt kind="small" color={pressedWrong || strong ? '#17392A' : '#F1FCF3'} style={{ fontWeight: '800', fontSize: 11.5 }}>{slotText(id, locale).short}</Txt>
         </Pressable>;
       })}
     </View>
@@ -209,9 +269,10 @@ export function AssetPreview({ asset }: { asset: AssetId }) {
       <Path d="M14 45 L26 45 M96 18 L108 18 L108 26 L96 26 Z M96 50 L108 50 L108 58 L96 58 Z" stroke="#DDF7EA" strokeWidth={2.5} fill="#214E3C" />
     </Svg>;
   }
-  const project = projection('board', { yaw: .55, pitch: .59, zoom: asset === 'board' ? .95 : 1.62 });
-  const point: Vec = asset === 'board' ? targets.tray : [-3.8, -2, 0];
+  const project = projection('board', { yaw: .55, pitch: .59, zoom: asset === 'board' ? .95 : asset === 'panel' ? .5 : asset === 'gpu' ? .92 : 1.62 });
+  const point: Vec = asset === 'board' ? targets.tray : asset === 'panel' ? [-3.8, -2, targets.panel[2]] : asset === 'gpu' ? [-3.8, -2, 1.3] : [-3.8, -2, 0];
   return <Svg width="100%" height="100%" viewBox={asset === 'board' ? '40 28 480 358' : '110 75 340 258'} pointerEvents="none">
-    {viewFaces(meshFaces(asset, point), project).map((face, i) => <Path key={i} d={face.path} fill={face.color} stroke={face.color} strokeWidth={.2} />)}
+    {viewFaces(meshFaces(asset, point), project).map((face, i) => <Path key={i} d={face.path} fill={face.color}
+      fillOpacity={face.opacity ?? 1} stroke={face.opacity ? 'none' : face.color} strokeWidth={.2} />)}
   </Svg>;
 }

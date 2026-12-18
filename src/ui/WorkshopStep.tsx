@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, Pressable, View } from 'react-native';
-import { assemblyLesson, availableTargets, inspectDeskPart, place, slots, tryDropAsset } from '../domain/assembly';
+import { assemblyLesson, availableTargets, inspectDeskPart, place, slotText, tryDropAsset } from '../domain/assembly';
 import type { AssetId, SlotId } from '../domain/assembly';
 import type { Build, StepId } from '../domain/learning';
-import { stepById } from '../domain/learning';
 import { useRouter } from 'expo-router';
 import { AssetPreview, WorkshopScene } from './LabViewport';
+import { useI18n } from './i18n';
 import { Sheet } from './Sheet';
 import { Button, Card, Chip, Glyph, Heading, Txt, styles, useColors } from './kit';
 import { partPhoto } from './partMedia';
@@ -18,6 +18,7 @@ export function WorkshopStep({ build, step, save, onWorking, next, hasNext }: {
   onWorking(busy: boolean): void; next(): void; hasNext: boolean;
 }) {
   const c = useColors();
+  const { t, locale, stepTitle } = useI18n();
   const router = useRouter();
   const [picked, setPicked] = useState(false);
   const [selected, setSelected] = useState<SlotId>();
@@ -30,10 +31,25 @@ export function WorkshopStep({ build, step, save, onWorking, next, hasNext }: {
   const mounted = useRef(true);
   const reduced = useRef(false);
   const frame = useRef<number | null>(null);
-  const lesson = assemblyLesson(step, build.selection);
+  // Reset per step instead of remounting, so the 3D scene keeps its loaded models between steps
+  const [shownStep, setShownStep] = useState(step);
+  if (shownStep !== step) {
+    setShownStep(step);
+    setPicked(false);
+    setSelected(undefined);
+    setShowHint(false);
+    setFeedback(undefined);
+    setFlight(undefined);
+    setInspectedAsset(null);
+  }
+  useEffect(() => () => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    frame.current = null;
+  }, [step]);
+  const lesson = assemblyLesson(step, build.selection, locale);
   const done = build.completed.includes(step);
   const choices = availableTargets(lesson);
-  const placed = build.completed.map((stepId) => assemblyLesson(stepId, build.selection));
+  const placed = build.completed.map((stepId) => assemblyLesson(stepId, build.selection, locale));
   useEffect(() => {
     mounted.current = true;
     void AccessibilityInfo.isReduceMotionEnabled().then((value) => { reduced.current = value; }, () => {});
@@ -62,13 +78,13 @@ export function WorkshopStep({ build, step, save, onWorking, next, hasNext }: {
   async function put(target: SlotId) {
     if (done || moving.current) return;
     if (!picked) {
-      setFeedback({ tone: 'warn', title: 'Chọn linh kiện trước', body: 'Chạm thẻ linh kiện bên dưới hoặc dùng nút Chọn linh kiện.' });
+      setFeedback({ tone: 'warn', title: t('workshop.pickFirstTitle'), body: t('workshop.pickFirstBody') });
       return;
     }
     setSelected(target);
-    const result = place(build, step, target);
+    const result = place(build, step, target, locale);
     if (!result.ok) {
-      setFeedback({ tone: 'warn', title: 'Sai vị trí lắp', body: result.message });
+      setFeedback({ tone: 'warn', title: t('workshop.wrongSlotTitle'), body: result.message });
       setShowHint(true);
       return;
     }
@@ -81,9 +97,9 @@ export function WorkshopStep({ build, step, save, onWorking, next, hasNext }: {
       await save(result.build);
       if (!mounted.current) return;
       animate(lesson.asset, target);
-      setFeedback({ tone: 'green', title: 'Đã lắp đúng', body: result.message });
+      setFeedback({ tone: 'green', title: t('workshop.placedTitle'), body: result.message });
     } catch {
-      if (mounted.current) setFeedback({ tone: 'error', title: 'Chưa lưu được thao tác', body: 'Chọn lại vị trí để thử lưu.' });
+      if (mounted.current) setFeedback({ tone: 'error', title: t('workshop.saveFailedTitle'), body: t('workshop.saveFailedSlot') });
     } finally {
       moving.current = false;
       if (mounted.current) { setBusy(false); onWorking(false); }
@@ -98,7 +114,7 @@ export function WorkshopStep({ build, step, save, onWorking, next, hasNext }: {
 
   async function handleDrop(draggedAsset: AssetId, target: SlotId | null) {
     if (done || moving.current) return;
-    const result = tryDropAsset(build, step, draggedAsset, target);
+    const result = tryDropAsset(build, step, draggedAsset, target, locale);
     if (!result.ok) {
       if (target) setSelected(target);
       setShowHint(true);
@@ -106,10 +122,10 @@ export function WorkshopStep({ build, step, save, onWorking, next, hasNext }: {
         tone: 'warn',
         title:
           result.reason === 'wrong_part'
-            ? 'Sai linh kiện cho bước này'
+            ? t('workshop.wrongPartTitle')
             : result.reason === 'missed'
-              ? 'Chưa thả trúng vị trí'
-              : 'Thả sai vị trí',
+              ? t('workshop.missedTitle')
+              : t('workshop.wrongDropTitle'),
         body: result.message,
       });
       return;
@@ -125,20 +141,20 @@ export function WorkshopStep({ build, step, save, onWorking, next, hasNext }: {
       await save(result.build);
       if (!mounted.current) return;
       if (target) animate(lesson.asset, target);
-      setFeedback({ tone: 'green', title: 'Đã lắp đúng', body: result.message });
+      setFeedback({ tone: 'green', title: t('workshop.placedTitle'), body: result.message });
     } catch {
-      if (mounted.current) setFeedback({ tone: 'error', title: 'Chưa lưu được thao tác', body: 'Thử kéo thả lại linh kiện.' });
+      if (mounted.current) setFeedback({ tone: 'error', title: t('workshop.saveFailedTitle'), body: t('workshop.saveFailedDrop') });
     } finally {
       moving.current = false;
       if (mounted.current) { setBusy(false); onWorking(false); }
     }
   }
 
-  const inspectedInfo = inspectedAsset ? inspectDeskPart(inspectedAsset, build.selection) : null;
+  const inspectedInfo = inspectedAsset ? inspectDeskPart(inspectedAsset, build.selection, locale) : null;
   const inspectedPhoto = inspectedInfo?.part ? partPhoto(inspectedInfo.part) : null;
 
   return <Card style={styles.group}>
-    <Heading title={stepById(step)?.title ?? ''} action={<Chip tone={done ? 'green' : 'neutral'}>{done ? 'Đã lắp' : step}</Chip>} />
+    <Heading title={stepTitle(step)} action={<Chip tone={done ? 'green' : 'neutral'}>{done ? t('workshop.installedChip') : step}</Chip>} />
     <Txt kind="muted">{lesson.caption}</Txt>
     <WorkshopScene focus={lesson.focus} currentAsset={lesson.asset} placed={placed} flight={flight}
       choices={done ? [] : choices} selected={selected} correct={done}
@@ -147,11 +163,11 @@ export function WorkshopStep({ build, step, save, onWorking, next, hasNext }: {
       onInspectPart={(asset) => setInspectedAsset(asset)}
       onDropPart={(asset, target) => { void handleDrop(asset, target); }} />
 
-    {!done && <Pressable accessibilityRole="button" accessibilityLabel="Chọn linh kiện"
+    {!done && <Pressable accessibilityRole="button" accessibilityLabel={t('workshop.pickPartA11y')}
       accessibilityState={{ selected: picked }} onPress={choose}
       style={({ pressed }) => [styles.action, { backgroundColor: c.soft, borderColor: picked ? c.primary : c.line, opacity: pressed ? .78 : 1 }]}>
       <View style={{ width: 87, height: 55, borderRadius: 9, backgroundColor: c.hero, overflow: 'hidden' }}><AssetPreview asset={lesson.asset} /></View>
-      <View style={styles.flex}><Txt kind="button">{lesson.name}</Txt><Txt kind="small">{picked ? 'Đang cầm. Chọn vị trí lắp.' : 'Chạm để cầm linh kiện'}</Txt></View>
+      <View style={styles.flex}><Txt kind="button">{lesson.name}</Txt><Txt kind="small">{picked ? t('workshop.holding') : t('workshop.tapToHold')}</Txt></View>
       <Glyph name={picked ? 'check-circle' : 'hand-pointing-right'} color={c.primary} size={20} />
     </Pressable>}
 
@@ -162,19 +178,19 @@ export function WorkshopStep({ build, step, save, onWorking, next, hasNext }: {
     </View>}
 
     {!done && <View style={styles.stack}>
-      <View style={styles.spread}><Txt kind="button">Hoặc chọn vị trí bằng nút</Txt>
-        <Pressable accessibilityRole="button" accessibilityLabel="Hiện gợi ý lắp" onPress={() => {
+      <View style={styles.spread}><Txt kind="button">{t('workshop.orPickButtons')}</Txt>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('workshop.hintA11y')} onPress={() => {
           setShowHint(true);
-          setFeedback({ tone: 'warn', title: 'Gợi ý vị trí', body: lesson.hint });
-        }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}><Txt kind="small" color={c.primary}>Gợi ý</Txt></Pressable>
+          setFeedback({ tone: 'warn', title: t('workshop.hintTitle'), body: lesson.hint });
+        }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}><Txt kind="small" color={c.primary}>{t('workshop.hint')}</Txt></Pressable>
       </View>
-      <View style={styles.wrap}>{choices.map((target) => <Button key={target} label={slots[target].label}
+      <View style={styles.wrap}>{choices.map((target) => <Button key={target} label={slotText(target, locale).label}
         secondary disabled={busy} onPress={() => { void put(target); }} />)}</View>
     </View>}
-    {done && <Button label={hasNext ? 'Bước tiếp theo' : 'Xem PC đã lắp'} icon="arrow-right"
+    {done && <Button label={hasNext ? t('workshop.nextStep') : t('workshop.viewBuilt')} icon="arrow-right"
       disabled={Boolean(flight)} onPress={next} />}
     <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/guides', params: { guide: lesson.manual } })}
-      style={{ minHeight: 44, justifyContent: 'center' }}><Txt kind="small" color={c.primary}>Xem tài liệu lắp ráp liên quan</Txt></Pressable>
+      style={{ minHeight: 44, justifyContent: 'center' }}><Txt kind="small" color={c.primary}>{t('workshop.relatedGuide')}</Txt></Pressable>
     {inspectedInfo && (
       <Sheet title={inspectedInfo.name} close={() => setInspectedAsset(null)}>
         <View style={styles.wrap}>
@@ -192,7 +208,7 @@ export function WorkshopStep({ build, step, save, onWorking, next, hasNext }: {
         <Txt>{inspectedInfo.summary}</Txt>
         {inspectedInfo.specs.length > 0 && (
           <Card>
-            <Txt kind="heading">Thông số linh kiện</Txt>
+            <Txt kind="heading">{t('workshop.specsTitle')}</Txt>
             {inspectedInfo.specs.map((item) => (
               <View style={styles.spread} key={item.label}>
                 <Txt kind="muted">{item.label}</Txt>
@@ -202,12 +218,12 @@ export function WorkshopStep({ build, step, save, onWorking, next, hasNext }: {
           </Card>
         )}
         <View style={{ backgroundColor: c.soft, borderRadius: 12, padding: 12, gap: 4 }}>
-          <Txt kind="button" color={c.primary}>Vị trí lắp đặt</Txt>
-          <Txt>{`Lắp vào "${inspectedInfo.targetLabel}" ở bước "${inspectedInfo.stepTitle}".`}</Txt>
+          <Txt kind="button" color={c.primary}>{t('workshop.installLocation')}</Txt>
+          <Txt>{t('workshop.installInto', { target: inspectedInfo.targetLabel, step: inspectedInfo.stepTitle })}</Txt>
         </View>
         {inspectedInfo.asset === lesson.asset && !done ? (
           <Button
-            label="Cầm linh kiện này để lắp"
+            label={t('workshop.holdThis')}
             icon="hand-pointing-right"
             onPress={() => {
               choose();
@@ -215,7 +231,7 @@ export function WorkshopStep({ build, step, save, onWorking, next, hasNext }: {
             }}
           />
         ) : (
-          <Button label="Đóng" secondary onPress={() => setInspectedAsset(null)} />
+          <Button label={t('workshop.close')} secondary onPress={() => setInspectedAsset(null)} />
         )}
       </Sheet>
     )}

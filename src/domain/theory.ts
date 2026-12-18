@@ -1284,8 +1284,8 @@ export const theoryModules: readonly TheoryModule[] = [
       },
       {
         id: 'L7-Q8',
-        topic: 'Thứ tự lắp nguồn trong 7 bước',
-        question: 'Trong quy trình 7 bước S01–S07 của BuildLab, vì sao bước S06 (Đặt PSU) chỉ mở khóa sau khi đã hoàn thành S03 (RAM), S04 (Tản nhiệt) và S05 (Ổ lưu trữ)?',
+        topic: 'Thứ tự lắp nguồn trong 9 bước',
+        question: 'Trong quy trình 9 bước S01–S09 của BuildLab, vì sao bước S06 (Đặt PSU) chỉ mở khóa sau khi đã hoàn thành S03 (RAM), S04 (Tản nhiệt) và S05 (Ổ lưu trữ)?',
         options: [
           'Để lắp gọn các linh kiện nhỏ trên bo mạch trước, tránh bó dây nguồn to từ PSU gây vướng víu hay quệt gãy chi tiết',
           'Vì PSU không bắt được ốc nếu chưa có thanh RAM',
